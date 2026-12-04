@@ -98,6 +98,8 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "/api/pi-audio/play" in DUME_INDEX_HTML
     assert "Pi microphone · " in DUME_INDEX_HTML
     assert "Pi speaker · " in DUME_INDEX_HTML
+    assert "Pi USB speaker · " in DUME_INDEX_HTML
+    assert "du-me-4-speaker" in DUME_INDEX_HTML
     assert "selectableAudioLabel" in DUME_INDEX_HTML
     assert "/api/pi-mic/start" in DUME_INDEX_HTML
     assert "/api/pi-mic/result" in DUME_INDEX_HTML
