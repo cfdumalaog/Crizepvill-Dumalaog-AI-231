@@ -1,0 +1,3 @@
+# Optional local ASR layer. The runtime loads this package only when the
+# Moonshine choice is selected in Model layers.
+moonshine-voice==0.1.6

@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ME4 DU-ME 4 reports, pipeline, requirements, evidence, and acceptance gates.">
+  <title>ME4 / DU-ME 4 Control Room</title>
+  <style>
+    :root {
+      --ink: #eef5ff;
+      --muted: #9eafc5;
+      --faint: #6c7d93;
+      --canvas: #071018;
+      --panel: #0d1a26;
+      --panel-2: #112334;
+      --line: rgba(174, 204, 233, .16);
+      --line-strong: rgba(174, 204, 233, .28);
+      --cyan: #66e4f5;
+      --cyan-deep: #1da8c0;
+      --green: #72e6a4;
+      --amber: #ffcb70;
+      --rose: #ff8e99;
+      --violet: #b7a3ff;
+      --shadow: 0 24px 60px rgba(0, 0, 0, .28);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 84% -12%, rgba(58, 194, 216, .18), transparent 30rem),
+        radial-gradient(circle at 8% 8%, rgba(123, 91, 225, .13), transparent 25rem),
+        var(--canvas);
+      font: 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .shell { display: grid; grid-template-columns: 255px minmax(0, 1fr); min-height: 100vh; }
+    .rail {
+      position: sticky; top: 0; height: 100vh; padding: 26px 18px;
+      border-right: 1px solid var(--line); background: rgba(5, 13, 21, .82);
+      backdrop-filter: blur(18px); z-index: 5;
+    }
+    .brand { display: flex; gap: 12px; align-items: center; margin-bottom: 30px; }
+    .brand-mark {
+      display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px;
+      color: #041017; background: linear-gradient(145deg, var(--cyan), var(--violet));
+      font-weight: 900; letter-spacing: -.06em; box-shadow: 0 0 28px rgba(102, 228, 245, .25);
+    }
+    .brand strong { display: block; letter-spacing: .09em; font-size: 13px; }
+    .brand small { display: block; color: var(--muted); margin-top: 1px; }
+    .rail-label { color: var(--faint); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; margin: 20px 10px 8px; }
+    .nav { display: grid; gap: 5px; }
+    .nav a {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 11px;
+      color: var(--muted); transition: background .2s, color .2s;
+    }
+    .nav a:hover, .nav a.active { color: var(--ink); background: rgba(102, 228, 245, .1); text-decoration: none; }
+    .nav .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+    .nav a.active .dot { background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .rail-note { position: absolute; bottom: 22px; left: 18px; right: 18px; padding: 13px; border: 1px solid var(--line); border-radius: 14px; color: var(--muted); font-size: 12px; background: rgba(17, 35, 52, .55); }
+    .rail-note strong { display: block; color: var(--green); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+    .main { min-width: 0; padding: 34px clamp(20px, 4vw, 64px) 70px; }
+    .content { max-width: 1380px; margin: 0 auto; }
+    .eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { max-width: 850px; margin-bottom: 14px; font-size: clamp(34px, 5vw, 70px); line-height: .98; letter-spacing: -.055em; }
+    h2 { margin-bottom: 10px; font-size: clamp(25px, 3vw, 38px); line-height: 1.08; letter-spacing: -.035em; }
+    h3 { margin-bottom: 7px; font-size: 18px; line-height: 1.2; }
+    .lede { max-width: 780px; color: var(--muted); font-size: 18px; }
+    .topline { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 34px; }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .pill, .status {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 999px;
+      border: 1px solid var(--line); color: var(--muted); background: rgba(13, 26, 38, .72); font-size: 12px; white-space: nowrap;
+    }
+    .pill::before, .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+    .pill.good, .status.verified { color: var(--green); }
+    .pill.warn, .status.partial { color: var(--amber); }
+    .pill.open, .status.open { color: var(--rose); }
+    .section { scroll-margin-top: 26px; margin-top: 72px; }
+    .section-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 19px; }
+    .section-head p { max-width: 710px; color: var(--muted); margin-bottom: 0; }
+    .section-kicker { color: var(--faint); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    .grid { display: grid; gap: 14px; }
+    .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 26px 0 10px; }
+    .metric, .card, .slide, .flow-card, .gate, .report-card {
+      border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(145deg, rgba(17, 35, 52, .92), rgba(9, 20, 30, .88)); box-shadow: var(--shadow);
+    }
+    .metric { padding: 18px; min-height: 118px; }
+    .metric b { display: block; font-size: 34px; letter-spacing: -.05em; line-height: 1; }
+    .metric span { display: block; color: var(--muted); margin-top: 11px; font-size: 13px; }
+    .metric .metric-line { margin-top: 14px; height: 3px; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), transparent); }
+    .card { padding: 22px; }
+    .split { grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); }
+    .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .three-col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hero-grid { grid-template-columns: minmax(0, 1fr) 360px; align-items: stretch; }
+    .hero-panel { position: relative; overflow: hidden; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(140deg, rgba(16, 45, 59, .8), rgba(10, 21, 31, .78)); }
+    .hero-panel::after { content: ""; position: absolute; right: -90px; bottom: -110px; width: 260px; height: 260px; border-radius: 50%; border: 1px solid rgba(102, 228, 245, .25); box-shadow: 0 0 0 22px rgba(102, 228, 245, .04), 0 0 0 44px rgba(102, 228, 245, .035); }
+    .hero-panel h2 { max-width: 620px; margin: 8px 0 13px; }
+    .status-stack { display: grid; gap: 10px; align-content: center; }
+    .status-stack .card { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 15px 17px; }
+    .status-stack small { color: var(--faint); }
+    .button-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 21px; }
+    .button, .filter {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px;
+      border: 1px solid var(--line-strong); border-radius: 10px; color: var(--ink); background: rgba(17, 35, 52, .75); font-weight: 700; font-size: 13px;
+    }
+    .button:hover, .filter:hover, .filter.active { border-color: var(--cyan); color: #021116; background: var(--cyan); text-decoration: none; }
+    .button.primary { color: #021116; border-color: var(--cyan); background: var(--cyan); }
+    .muted { color: var(--muted); }
+    .small { color: var(--faint); font-size: 13px; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tag { padding: 4px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 11px; }
+    .deck-shell { overflow: hidden; }
+    .deck-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--line); background: rgba(6, 15, 23, .48); }
+    .deck-count { color: var(--muted); font-size: 13px; }
+    .deck-buttons { display: flex; gap: 7px; }
+    .deck-buttons button { min-width: 88px; }
+    .slides { min-height: 510px; }
+    .slide { display: none; border: 0; border-radius: 0; box-shadow: none; padding: clamp(24px, 4vw, 42px); min-height: 510px; background: radial-gradient(circle at 90% 7%, rgba(102, 228, 245, .12), transparent 19rem), linear-gradient(140deg, #102b3a, #09151f 70%); }
+    .slide.is-active { display: block; }
+    .slide-label { display: flex; justify-content: space-between; gap: 12px; color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .slide h3 { margin: 16px 0 9px; font-size: clamp(28px, 4vw, 48px); letter-spacing: -.045em; }
+    .slide-lede { max-width: 740px; color: var(--muted); font-size: 17px; }
+    .slide-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(270px, .85fr); gap: 25px; margin-top: 26px; }
+    .pipeline { display: grid; gap: 8px; align-content: start; }
+    .pipeline-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: rgba(3, 12, 19, .35); }
+    .pipeline-index { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #071018; background: var(--cyan); font-size: 12px; font-weight: 900; }
+    .pipeline-row strong { display: block; font-size: 14px; }
+    .pipeline-row small { display: block; color: var(--muted); font-size: 12px; }
+    .pipeline-arrow { color: var(--cyan); font-weight: 900; }
+    .slide-note { padding: 17px; border: 1px solid rgba(114, 230, 164, .26); border-radius: 14px; background: rgba(114, 230, 164, .07); }
+    .slide-note h4 { color: var(--green); margin: 0 0 8px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+    .slide-note ul, .clean-list { margin: 0; padding-left: 20px; color: var(--muted); }
+    .slide-note li + li, .clean-list li + li { margin-top: 8px; }
+    .slide-dots { display: flex; gap: 7px; }
+    .slide-dot { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: var(--faint); }
+    .slide-dot.is-active { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+    .acceptance-score { display: grid; grid-template-columns: 135px 1fr; gap: 20px; align-items: center; }
+    .score-ring { display: grid; place-items: center; width: 125px; height: 125px; border: 10px solid rgba(102, 228, 245, .22); border-top-color: var(--cyan); border-right-color: var(--green); border-radius: 50%; }
+    .score-ring b { font-size: 29px; letter-spacing: -.05em; }
+    .score-ring span { display: block; color: var(--muted); font-size: 11px; text-align: center; }
+    .bar { height: 8px; overflow: hidden; border-radius: 99px; background: rgba(174, 204, 233, .12); }
+    .bar > i { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--green)); }
+    .flow-map { display: grid; gap: 13px; padding: 21px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(3, 12, 19, .38); }
+    .flow-lane { display: grid; grid-template-columns: minmax(115px, .8fr) 28px minmax(150px, 1fr) 28px minmax(150px, 1fr) 28px minmax(145px, .9fr); align-items: stretch; gap: 8px; }
+    .flow-node { display: flex; flex-direction: column; justify-content: center; min-height: 88px; padding: 11px; border: 1px solid var(--line-strong); border-radius: 12px; background: linear-gradient(150deg, rgba(20, 50, 69, .8), rgba(10, 23, 34, .8)); }
+    .flow-node strong { font-size: 13px; }
+    .flow-node small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .flow-node.cyan { border-color: rgba(102, 228, 245, .55); }
+    .flow-node.green { border-color: rgba(114, 230, 164, .55); }
+    .flow-node.amber { border-color: rgba(255, 203, 112, .55); }
+    .flow-connector { display: grid; place-items: center; color: var(--cyan); font-size: 20px; }
+    .lane-label { color: var(--faint); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+    .flow-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+    .flow-card { padding: 19px; }
+    .flow-card .flow-number { color: var(--cyan); font-size: 12px; font-weight: 900; letter-spacing: .1em; }
+    .flow-card dl { margin: 14px 0 0; }
+    .flow-card dt { margin-top: 10px; color: var(--faint); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+    .flow-card dd { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 13px; }
+    .filter { min-height: 34px; padding: 5px 11px; color: var(--muted); font-size: 12px; }
+    .req-summary { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 14px; }
+    .req-summary .pill { padding: 5px 9px; }
+    .requirements-grid { display: grid; gap: 10px; }
+    .req-row { display: grid; grid-template-columns: 32px 62px minmax(170px, .8fr) minmax(180px, 1.2fr) 110px; gap: 12px; align-items: center; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; background: rgba(6, 15, 23, .36); }
+    .req-row[hidden] { display: none; }
+    .req-row input { width: 19px; height: 19px; accent-color: var(--green); }
+    .req-id { color: var(--cyan); font: 700 12px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .req-title { font-weight: 700; font-size: 14px; line-height: 1.3; }
+    .req-evidence { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .status { justify-self: end; padding: 5px 8px; font-size: 11px; }
+    .report-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .report-card { display: flex; flex-direction: column; min-height: 196px; padding: 18px; }
+    .report-card .report-type { color: var(--violet); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .report-card h3 { margin-top: 10px; font-size: 16px; }
+    .report-card p { flex: 1; color: var(--muted); font-size: 13px; }
+    .report-card a { font-size: 13px; font-weight: 700; }
+    .gates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gate { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 16px; }
+    .gate-marker { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--rose); background: rgba(255, 142, 153, .1); font-weight: 900; }
+    .gate h3 { margin: 0; font-size: 15px; }
+    .gate p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .gate em { color: var(--rose); font-size: 11px; font-style: normal; white-space: nowrap; }
+    .working-list { display: grid; gap: 10px; }
+    .working-item { display: flex; gap: 11px; padding: 13px; border-left: 3px solid var(--green); border-radius: 0 11px 11px 0; background: rgba(114, 230, 164, .06); }
+    .working-item.open { border-left-color: var(--rose); background: rgba(255, 142, 153, .06); }
+    .working-item.warn { border-left-color: var(--amber); background: rgba(255, 203, 112, .06); }
+    .working-item b { display: block; font-size: 13px; }
+    .working-item span { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .footer { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-top: 68px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
+    code { padding: 2px 5px; border-radius: 5px; color: #d9eeff; background: rgba(174, 204, 233, .1); font-size: .92em; }
+
+    @media (max-width: 1080px) {
+      .shell { grid-template-columns: 1fr; }
+      .rail { position: static; height: auto; padding: 16px 20px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { margin-bottom: 12px; }
+      .nav { display: flex; overflow-x: auto; padding-bottom: 3px; }
+      .nav a { flex: 0 0 auto; }
+      .rail-label, .rail-note { display: none; }
+      .hero-grid, .split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .main { padding: 28px 16px 50px; }
+      .topline, .section-head { display: block; }
+      .top-actions { justify-content: flex-start; margin-top: 18px; }
+      .metrics, .two-col, .three-col, .flow-cards, .report-grid, .gates { grid-template-columns: 1fr; }
+      .slide-grid { grid-template-columns: 1fr; }
+      .flow-lane { grid-template-columns: 1fr; }
+      .flow-connector { transform: rotate(90deg); min-height: 17px; }
+      .req-row { grid-template-columns: 28px 55px minmax(0, 1fr); }
+      .req-evidence { grid-column: 3; }
+      .req-row .status { grid-column: 3; justify-self: start; }
+      .acceptance-score { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: white; color: #111; }
+      .rail, .top-actions, .deck-toolbar, .button-row, .filter-row, .footer { display: none !important; }
+      .shell { display: block; }
+      .main { padding: 0; }
+      .section { margin-top: 25px; }
+      .slide { display: block !important; min-height: auto; color: #111; background: white; border: 1px solid #bbb; page-break-after: always; }
+      .slide .muted, .slide-note li, .slide-lede, .pipeline-row small { color: #444; }
+      .slide-note { border-color: #888; background: #f0f8f5; }
+      .metric, .card, .flow-card, .gate, .report-card, .req-row { color: #111; background: white; box-shadow: none; border-color: #bbb; }
+      a { color: #064c75; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail" aria-label="ME4 dashboard navigation">
+      <div class="brand">
+        <div class="brand-mark">M4</div>
+        <div><strong>ME4 / DU-ME 4</strong><small>control room</small></div>
+      </div>
+      <div class="rail-label">Navigate</div>
+      <nav class="nav">
+        <a class="active" href="#overview"><span class="dot"></span>Overview</a>
+        <a href="#deck"><span class="dot"></span>2-slide deck</a>
+        <a href="#data-flow"><span class="dot"></span>Data flow</a>
+        <a href="#requirements"><span class="dot"></span>Requirements</a>
+        <a href="#reports"><span class="dot"></span>Reports &amp; evidence</a>
+        <a href="#open-gates"><span class="dot"></span>Open gates</a>
+      </nav>
+      <div class="rail-note"><strong>Evidence boundary</strong>Green means the local contract was tested. Amber and red items need a provider, device, named external target, or additional adapter.</div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <section id="overview" class="section" style="margin-top:0">
+          <div class="topline">
+            <div>
+              <div class="eyebrow">AI 222 Agents lesson · ME4 release view</div>
+              <h1>One place to see what ME4 can do, what it proves, and what is still open.</h1>
+              <p class="lede">A report-and-tracking dashboard for the DU-ME 4 full-duplex multimodal agent: voice, text, retrieval, web search, tools, MCP, GitHub Pages, and concurrent specialist agents.</p>
+            </div>
+            <div class="top-actions" aria-label="Current status">
+              <span class="pill good">WORKSTATION VERIFIED</span>
+              <span class="pill good">52 TESTS PASSING</span>
+              <span class="pill warn">LIVE GATES OPEN</span>
+            </div>
+          </div>
+
+          <div class="grid hero-grid">
+            <div class="hero-panel">
+              <div class="eyebrow">Current release boundary</div>
+              <h2>Offline capability is strong; external acceptance is deliberately visible.</h2>
+              <p class="muted">The Python suite verifies deterministic contracts and safe failure behavior. It does not turn an unreachable model, a simulated publish, or a healthy HTTP endpoint into a physical audio claim.</p>
+              <div class="button-row">
+                <a class="button primary" href="#requirements">Review the checklist</a>
+                <a class="button" href="#deck">Open the 2-slide view</a>
+              </div>
+            </div>
+            <div class="status-stack">
+              <div class="card"><span><b>Local contract suite</b><small>shared .venv · ME4_DU-ME4</small></span><span class="status verified">verified</span></div>
+              <div class="card"><span><b>Qwen2-Audio + Whisper</b><small>primary refused · fallback rate-limited</small></span><span class="status partial">partial</span></div>
+              <div class="card"><span><b>Physical spoken turn</b><small>Fifine / speaker / acoustic barge-in</small></span><span class="status open">open</span></div>
+              <div class="card"><span><b>GitHub Pages</b><small>plan and dry-run are safe; publish is gated</small></span><span class="status partial">partial</span></div>
+            </div>
+          </div>
+
+          <div class="grid metrics" aria-label="ME4 summary metrics">
+            <div class="metric"><b>12</b><span>functional requirements traced to the Agents lesson</span><div class="metric-line"></div></div>
+            <div class="metric"><b>7</b><span>non-functional requirements covering safety and deployment</span><div class="metric-line"></div></div>
+            <div class="metric"><b>52</b><span>local ME4 tests passing at last handoff verification</span><div class="metric-line"></div></div>
+            <div class="metric"><b>5</b><span>official external acceptance gates kept separate</span><div class="metric-line"></div></div>
+          </div>
+          <p class="small">Last evidence refresh: 02 December 2026 · Asia/Manila. Source of truth: the linked requirements document, test suite, and workspace handoff.</p>
+        </section>
+
+        <section id="deck" class="section">
+          <div class="section-head"><div><div class="section-kicker">Presentation / 01–02</div><h2>Two-slide ME4 presentation</h2></div><p>Print this section for a compact class-style deck. Slide 1 explains the pipeline; slide 2 states the acceptance evidence and the honest limits.</p></div>
+          <div class="card deck-shell">
+            <div class="deck-toolbar">
+              <div class="deck-count" id="slide-count">Slide 1 of 2 · system diagram</div>
+              <div class="slide-dots" aria-label="Choose slide">
+                <button class="slide-dot is-active" type="button" data-slide-target="0" aria-label="Show slide 1"></button>
+                <button class="slide-dot" type="button" data-slide-target="1" aria-label="Show slide 2"></button>
+              </div>
+              <div class="deck-buttons"><button class="button" type="button" id="previous-slide">Previous</button><button class="button primary" type="button" id="next-slide">Next</button></div>
+            </div>
+            <div class="slides">
+              <article class="slide is-active" data-slide="0" aria-labelledby="slide-one-title">
+                <div class="slide-label"><span>Slide 01 · System diagram</span><span>ME4 / DU-ME 4</span></div>
+                <h3 id="slide-one-title">A voice and text agent with a visible loop.</h3>
+                <p class="slide-lede">The same task surface accepts typed prompts or a full-duplex audio turn. Retrieval, tools, memory, MCP, and specialist agents are bounded behind observable task stages.</p>
+                <div class="slide-grid">
+                  <div class="pipeline" aria-label="ME4 pipeline">
+                    <div class="pipeline-row"><span class="pipeline-index">01</span><span><strong>Input + perception</strong><small>browser text or microphone → VAD → PCM turn; device route is explicit</small></span><span class="pipeline-arrow">→</span></div>
+                    <div class="pipeline-row"><span class="pipeline-index">02</span><span><strong>ASR boundary</strong><small>Qwen2-Audio multimodal primary → optional OpenAI Whisper fallback</small></span><span class="pipeline-arrow">→</span></div>
+                    <div class="pipeline-row"><span class="pipeline-index">03</span><span><strong>Agent session</strong><small>Codex/Qwen bridge → persona, context budget, plan and task event stream</small></span><span class="pipeline-arrow">→</span></div>
+                    <div class="pipeline-row"><span class="pipeline-index">04</span><span><strong>Grounding + action</strong><small>workspace RAG, web cache/search, memory, MCP Resources/Tools/Prompts, multi-agent workers</small></span><span class="pipeline-arrow">→</span></div>
+                    <div class="pipeline-row"><span class="pipeline-index">05</span><span><strong>Response + feedback</strong><small>safe Markdown → browser display and TTS; barge-in stops playback and returns to capture</small></span><span class="pipeline-arrow">↺</span></div>
+                  </div>
+                  <div class="slide-note"><h4>Data contract</h4><ul><li>Every task has an ID, stage events, sources, elapsed time, and reflection findings.</li><li>Provider errors become bounded user-visible status instead of invented results.</li><li>Credentials stay in protected runtime configuration; no secret values enter reports.</li><li>Speech interruption is an acceptance surface, not a claim inferred from unit tests.</li></ul></div>
+                </div>
+              </article>
+              <article class="slide" data-slide="1" aria-labelledby="slide-two-title">
+                <div class="slide-label"><span>Slide 02 · Evaluation &amp; roadmap</span><span>ME4 / DU-ME 4</span></div>
+                <h3 id="slide-two-title">Verified foundations, explicit gates.</h3>
+                <p class="slide-lede">ME4 covers the Agents lesson’s capability surface in a testable local adapter. The next evidence is operational: providers, room acoustics, named publishing targets, and real integrations.</p>
+                <div class="slide-grid">
+                  <div class="acceptance-score">
+                    <div class="score-ring"><div><b>52</b><span>tests pass</span></div></div>
+                    <div><h3 style="font-size:22px; margin:0 0 8px">12 FR + 7 NFR traced</h3><p class="muted">Verified locally: text safety, task orchestration, reflection, concurrent prompts, bounded RAG, MCP discovery, configuration seams, and protected side effects.</p><div class="bar" aria-label="Local verification coverage"><i></i></div><p class="small" style="margin:8px 0 0">Checked boxes are local acceptance evidence; unchecked boxes remain incomplete or externally gated.</p></div>
+                  </div>
+                  <div class="slide-note"><h4>Next acceptance moves</h4><ul><li>Restore the Qwen2-Audio provider or clear the Whisper quota response, then capture a known spoken sentence.</li><li>Measure physical echo rejection and acoustic barge-in in the intended room.</li><li>Confirm a named GitHub repository before any real Pages publish.</li><li>Benchmark embedding/vector retrieval separately from the current bounded lexical RAG.</li></ul></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="data-flow" class="section">
+          <div class="section-head"><div><div class="section-kicker">Architecture / end to end</div><h2>Every important flow of data</h2></div><p>Inputs, transformations, outputs, and evidence are shown separately so a pipeline stage can be replaced or audited without hiding the boundary.</p></div>
+          <div class="flow-map">
+            <div class="lane-label">Primary voice / text turn</div>
+            <div class="flow-lane">
+              <div class="flow-node cyan"><strong>Human input</strong><small>typed text, browser mic, or Pi Fifine</small></div><div class="flow-connector">→</div>
+              <div class="flow-node cyan"><strong>Perception</strong><small>VAD, PCM frames, device selection, turn boundary</small></div><div class="flow-connector">→</div>
+              <div class="flow-node amber"><strong>ASR / session</strong><small>Qwen2-Audio primary, Whisper fallback, Codex bridge</small></div><div class="flow-connector">→</div>
+              <div class="flow-node green"><strong>Response</strong><small>safe Markdown, TTS, activity events, error status</small></div>
+            </div>
+            <div class="lane-label">Grounding and action fan-out</div>
+            <div class="flow-lane">
+              <div class="flow-node"><strong>Task manager</strong><small>plan → queue → work → outcome → reflection</small></div><div class="flow-connector">→</div>
+              <div class="flow-node"><strong>Evidence</strong><small>workspace chunks, memory, cached public search</small></div><div class="flow-connector">→</div>
+              <div class="flow-node"><strong>Capabilities</strong><small>MCP resources/tools/prompts, code/test tools, GitHub Pages plan</small></div><div class="flow-connector">→</div>
+              <div class="flow-node"><strong>Specialists</strong><small>parallel research, planning, action, memory, reflection roles</small></div>
+            </div>
+          </div>
+          <div class="grid flow-cards">
+            <article class="flow-card"><div class="flow-number">FLOW A · VOICE</div><h3>Voice in → voice out</h3><dl><dt>Input</dt><dd>16 kHz mono PCM from browser or selected Pi capture device.</dd><dt>Transform</dt><dd>energy/VAD boundaries, Qwen multimodal ASR, optional Whisper retry, agent turn.</dd><dt>Output / evidence</dt><dd>transcript, Markdown answer, TTS audio, barge-in event; live device proof remains open.</dd></dl></article>
+            <article class="flow-card"><div class="flow-number">FLOW B · RAG</div><h3>Question → grounded answer</h3><dl><dt>Input</dt><dd>prompt plus bounded workspace scope and optional memory query.</dd><dt>Transform</dt><dd>sensitive-path filtering, lexical chunk retrieval, SQLite memory, source/line context.</dd><dt>Output / evidence</dt><dd>cited snippets and task records; no embedding/vector benchmark is claimed.</dd></dl></article>
+            <article class="flow-card"><div class="flow-number">FLOW C · WEB</div><h3>Research → sources</h3><dl><dt>Input</dt><dd>validated public query from the agent task route.</dd><dt>Transform</dt><dd>bounded fetch/search adapter with short-term cache and timeout/error status.</dd><dt>Output / evidence</dt><dd>title, URL, snippet, retrieval time; live provider health and relevance need acceptance.</dd></dl></article>
+            <article class="flow-card"><div class="flow-number">FLOW D · MULTI-AGENT</div><h3>One request → parallel roles</h3><dl><dt>Input</dt><dd>independent prompts or a specialist team request.</dd><dt>Transform</dt><dd>bounded executor runs planner, researcher, action, memory, reflection, or error roles.</dd><dt>Output / evidence</dt><dd>per-worker result, failure, and completion metadata without blocking the foreground turn.</dd></dl></article>
+            <article class="flow-card"><div class="flow-number">FLOW E · MCP</div><h3>Intent → controlled capability</h3><dl><dt>Input</dt><dd>JSON-RPC initialize, resource, prompt, or tool request.</dd><dt>Transform</dt><dd>registry validates method, arguments, read-only workspace and safe tool boundaries.</dd><dt>Output / evidence</dt><dd>discoverable resources, tools, prompts, and structured tool results.</dd></dl></article>
+            <article class="flow-card"><div class="flow-number">FLOW F · PUBLISH</div><h3>Site artifact → Pages plan</h3><dl><dt>Input</dt><dd>local static artifact and explicitly named repository.</dd><dt>Transform</dt><dd>credential-safe plan; confirmed publish uses protected token and Git data API.</dd><dt>Output / evidence</dt><dd>dry-run plan by default; real public URL only after explicit confirmation and live check.</dd></dl></article>
+          </div>
+        </section>
+
+        <section id="requirements" class="section">
+          <div class="section-head"><div><div class="section-kicker">Requirement analysis / traceability</div><h2>What is done, partial, or still open?</h2></div><p>Each row is a testable requirement from <a href="../ME4_SOFTWARE_REQUIREMENTS.md">ME4_SOFTWARE_REQUIREMENTS.md</a>. A checked box means the local contract is verified. An unchecked box means the requirement still has an external gate or incomplete scope.</p></div>
+          <div class="card">
+            <div class="filter-row" aria-label="Filter requirements"><button class="filter active" data-filter="all" type="button">All</button><button class="filter" data-filter="verified" type="button">Checked / verified</button><button class="filter" data-filter="partial" type="button">Partial</button><button class="filter" data-filter="open" type="button">Open</button></div>
+            <div class="req-summary" id="req-summary"></div>
+            <div class="requirements-grid" id="requirements-grid" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section id="reports" class="section">
+          <div class="section-head"><div><div class="section-kicker">Reports / evidence index</div><h2>Where the detail lives</h2></div><p>This dashboard is the visual index. The requirements document and handoff retain the full acceptance language, file paths, and chronological evidence.</p></div>
+          <div class="grid report-grid">
+            <article class="report-card"><div class="report-type">Specification</div><h3>ME4 software requirements</h3><p>12 functional and 7 non-functional requirements, source lesson pages, evidence mapping, and external acceptance gates.</p><a href="../ME4_SOFTWARE_REQUIREMENTS.md">Open requirements →</a></article>
+            <article class="report-card"><div class="report-type">Project brief</div><h3>ME4_DU-ME4 README</h3><p>Scope, local launch conventions, modules, runtime boundaries, and the working repository context.</p><a href="../../README.md">Open project README →</a></article>
+            <article class="report-card"><div class="report-type">Workspace record</div><h3>Canonical handoff index</h3><p>Chronological deployment notes, test counts, provider results, and cautions across the shared AI 222 + AI 231 workspace.</p><a href="../../../../../HANDOFF_INDEX.md">Open handoff index →</a></article>
+            <article class="report-card"><div class="report-type">Runtime surface</div><h3>ME4 API and UI routes</h3><p>Health, tasks, search, market, MCP, chat, speech, voice, static UI, and reset routes exposed by the active adapter.</p><p class="small"><code>/api/health</code> <code>/api/tasks</code> <code>/api/search</code> <code>/api/mcp</code></p></article>
+          </div>
+        </section>
+
+        <section id="open-gates" class="section">
+          <div class="section-head"><div><div class="section-kicker">Acceptance / backlog</div><h2>Things not working or not yet proven</h2></div><p>These are intentionally not hidden behind a green dashboard. Close them with the named evidence, then move the checkbox in the requirement row.</p></div>
+          <div class="grid gates">
+            <article class="gate"><div class="gate-marker">01</div><div><h3>Qwen2-Audio provider is unavailable</h3><p>The configured ASR host currently refuses TCP connections. The enabled Whisper fallback reached OpenAI but returned HTTP 429, so no transcript is claimed from that fallback.</p></div><em>provider gate</em></article>
+            <article class="gate"><div class="gate-marker">02</div><div><h3>Physical spoken turn is unverified</h3><p>A live Fifine route and capture-health evidence exist, but a known human sentence through the selected microphone and speaker still needs a successful provider response.</p></div><em>device gate</em></article>
+            <article class="gate"><div class="gate-marker">03</div><div><h3>Acoustic barge-in needs room evidence</h3><p>Browser interruption logic and automated tests exist. A real echo-rejection and playback-stop measurement in the intended room is still open.</p></div><em>device gate</em></article>
+            <article class="gate"><div class="gate-marker">04</div><div><h3>Real GitHub Pages publish is not claimed</h3><p>ME4 can produce a credential-safe plan and dry-run. A named repository, explicit confirmation, protected token, and live public URL check are required for publish evidence.</p></div><em>side-effect gate</em></article>
+            <article class="gate"><div class="gate-marker">05</div><div><h3>RAG is bounded lexical, not vector-benchmarked</h3><p>Workspace retrieval and long-term memory are implemented with source evidence. Embedding/vector retrieval quality and an answer benchmark remain future work.</p></div><em>quality gate</em></article>
+            <article class="gate"><div class="gate-marker">06</div><div><h3>SQL, sensors, and actuators are extension seams</h3><p>Read-only SQL perception and registry seams are locally tested. Real databases, sensors, robot actuators, booking services, or other third-party adapters are not connected.</p></div><em>integration gate</em></article>
+            <article class="gate"><div class="gate-marker">07</div><div><h3>Upstream packaging tests need their own environment</h3><p>The scoped ME4 suite is green. Broader upstream Codex packaging tests still require their separate <code>CODEX_REPO_ROOT</code> and optional <code>zstandard</code> environment.</p></div><em>environment gate</em></article>
+          </div>
+          <div class="grid two-col" style="margin-top:14px">
+            <div class="card"><h3>Working now</h3><div class="working-list"><div class="working-item"><div>✓</div><div><b>Readable text surface</b><span>Escaped Markdown headings, emphasis, lists, links, quotes, and code blocks render safely.</span></div></div><div class="working-item"><div>✓</div><div><b>Observable agent work</b><span>Tasks, progress, retrieval, reflection, specialist results, and bounded errors are exposed as records.</span></div></div><div class="working-item"><div>✓</div><div><b>Protected side-effect boundaries</b><span>Credentials are runtime-only; GitHub publishing defaults to a plan and explicit confirmation.</span></div></div></div></div>
+            <div class="card"><h3>Recommended close order</h3><ol class="clean-list"><li>Restore Qwen2-Audio or resolve the OpenAI Whisper quota response.</li><li>Run a known spoken sentence, then measure acoustic barge-in and echo rejection.</li><li>Confirm the repository target before any real Pages publish.</li><li>Choose whether vector RAG and third-party adapters belong in the next ME4 scope.</li></ol></div>
+          </div>
+        </section>
+
+        <footer class="footer"><span>ME4 / DU-ME 4 · local static dashboard · last verified 2026-12-02 Asia/Manila</span><span>Built inside <code>AI 231/ME4/ME4_DU-ME4/docs/dashboard</code> · no hosting or publish performed</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const requirements = [
+      { id: "FR-01", title: "Text prompts and safe readable Markdown", status: "verified", scope: "Text UI / API", evidence: "Markdown, links, code, lists, and injection-safe rendering tested." },
+      { id: "FR-02", title: "Full-duplex voice, VAD, ASR, TTS, and barge-in", status: "partial", scope: "Voice pipeline", evidence: "Surface and interruption logic tested; provider, spoken turn, and acoustic room gates remain." },
+      { id: "FR-03", title: "Bounded public web search with cache and sources", status: "partial", scope: "Web research", evidence: "Validation, source URLs, snippets, timestamps, and cache tested; live provider quality remains." },
+      { id: "FR-04", title: "Workspace RAG, citations, memory, and redaction", status: "partial", scope: "Grounding", evidence: "Bounded lexical retrieval and SQLite memory tested; vector/embedding quality is not claimed." },
+      { id: "FR-05", title: "Observable ReAct-like task orchestration", status: "verified", scope: "Agent loop", evidence: "Plan, queue, retrieve/tool, outcome, error, and progress records tested." },
+      { id: "FR-06", title: "Bounded reflection and repair findings", status: "verified", scope: "Agent loop", evidence: "Reflection records expose findings without hidden chain-of-thought." },
+      { id: "FR-07", title: "Concurrent independent prompts and specialist agents", status: "verified", scope: "Multi-agent", evidence: "Parallel roles, partial failure, and completion metadata tested." },
+      { id: "FR-08", title: "Credential-safe GitHub Pages planning and publish", status: "partial", scope: "Publishing", evidence: "Dry-run and confirmation guard tested; real named-repository publish is open." },
+      { id: "FR-09", title: "MCP Resources, Tools, and Prompts discovery", status: "verified", scope: "MCP", evidence: "JSON-RPC initialize, list, read/get, and tool calls tested locally." },
+      { id: "FR-10", title: "Replaceable model, ASR, TTS, VAD, RAG, and action providers", status: "verified", scope: "Architecture", evidence: "Configuration seams, protocols/classes, import, and compile checks pass." },
+      { id: "FR-11", title: "Workspace inspection, code editing, and test actions", status: "partial", scope: "Software agent", evidence: "Bounded Codex workspace surface exists; live Qwen/Codex provider smoke remains separate." },
+      { id: "FR-12", title: "SQL, sensor, and actuator extension points", status: "partial", scope: "Extensions", evidence: "Read-only SQL and registry seams tested; physical/third-party adapters are not connected." },
+      { id: "NFR-01", title: "No credentials or protected files in outputs", status: "verified", scope: "Security", evidence: "Redaction, token-gating, and secret-name exclusion tests pass." },
+      { id: "NFR-02", title: "Bounded safe responses and readable provider failures", status: "verified", scope: "Safety", evidence: "Handlers return user-readable status rather than traceback or secret leaks." },
+      { id: "NFR-03", title: "Foreground responsiveness during long work", status: "verified", scope: "Performance", evidence: "Bounded executor and concurrent task checks pass." },
+      { id: "NFR-04", title: "Reproducible task evidence", status: "verified", scope: "Evidence", evidence: "Task IDs, stages, timestamps, elapsed time, sources, and reflection are recorded." },
+      { id: "NFR-05", title: "Shared workspace .venv only", status: "verified", scope: "Operations", evidence: "The documented test command uses the shared workspace environment." },
+      { id: "NFR-06", title: "External side effects explicit and reversible", status: "verified", scope: "Safety", evidence: "GitHub publishing defaults to a dry-run and requires confirmation." },
+      { id: "NFR-07", title: "Portable workstation-to-Pi deployment seam", status: "verified", scope: "Deployment", evidence: "Configurable HTTP providers plus launcher/systemd seams are checked." }
+    ];
+
+    const statusLabels = { verified: "checked", partial: "partial", open: "open" };
+    const requirementsGrid = document.getElementById("requirements-grid");
+    const reqSummary = document.getElementById("req-summary");
+
+    function renderRequirements(filter = "all") {
+      const counts = requirements.reduce((acc, req) => { acc[req.status] += 1; return acc; }, { verified: 0, partial: 0, open: 0 });
+      reqSummary.innerHTML = `<span class="pill good">${counts.verified} checked</span><span class="pill warn">${counts.partial} partial</span><span class="pill open">${counts.open} open</span><span class="pill">${requirements.length} total</span>`;
+      requirementsGrid.innerHTML = requirements.map(req => {
+        const visible = filter === "all" || req.status === filter;
+        const checked = req.status === "verified" ? " checked" : "";
+        return `<div class="req-row" data-status="${req.status}"${visible ? "" : " hidden"}>
+          <input type="checkbox" aria-label="${req.id} ${statusLabels[req.status]}"${checked} disabled>
+          <span class="req-id">${req.id}</span>
+          <span class="req-title">${req.title}<small class="small">${req.scope}</small></span>
+          <span class="req-evidence">${req.evidence}</span>
+          <span class="status ${req.status}">${statusLabels[req.status]}</span>
+        </div>`;
+      }).join("");
+    }
+
+    document.querySelectorAll(".filter").forEach(button => button.addEventListener("click", () => {
+      document.querySelectorAll(".filter").forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+      renderRequirements(button.dataset.filter);
+    }));
+    renderRequirements();
+
+    const slides = [...document.querySelectorAll(".slide")];
+    const dots = [...document.querySelectorAll(".slide-dot")];
+    const slideCount = document.getElementById("slide-count");
+    let currentSlide = 0;
+    function showSlide(index) {
+      currentSlide = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => slide.classList.toggle("is-active", i === currentSlide));
+      dots.forEach((dot, i) => dot.classList.toggle("is-active", i === currentSlide));
+      slideCount.textContent = `Slide ${currentSlide + 1} of ${slides.length} · ${currentSlide === 0 ? "system diagram" : "evaluation and roadmap"}`;
+    }
+    document.getElementById("previous-slide").addEventListener("click", () => showSlide(currentSlide - 1));
+    document.getElementById("next-slide").addEventListener("click", () => showSlide(currentSlide + 1));
+    dots.forEach(dot => dot.addEventListener("click", () => showSlide(Number(dot.dataset.slideTarget))));
+
+    const navLinks = [...document.querySelectorAll(".nav a")];
+    const observedSections = navLinks.map(link => document.querySelector(link.getAttribute("href"))).filter(Boolean);
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      navLinks.forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`));
+    }), { rootMargin: "-18% 0px -70% 0px" });
+    observedSections.forEach(section => observer.observe(section));
+  </script>
+</body>
+</html>
