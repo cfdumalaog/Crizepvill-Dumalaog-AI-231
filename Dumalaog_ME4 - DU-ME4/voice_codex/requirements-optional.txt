@@ -1,3 +1,4 @@
-# Optional local ASR layer. The runtime loads this package only when the
-# Moonshine choice is selected in Model layers.
+# Optional local ASR layers. The runtime loads model weights only after a
+# local choice is selected; the prefetch script installs/verifies the caches.
+faster-whisper==1.2.1
 moonshine-voice==0.1.6

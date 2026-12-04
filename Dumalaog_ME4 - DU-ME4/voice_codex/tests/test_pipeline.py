@@ -40,6 +40,15 @@ def test_text_input_uses_codex_thread_and_tts() -> None:
     assert tts.texts == ["done: list the files"]
 
 
+def test_partial_transcription_does_not_run_agent_or_tts() -> None:
+    pipeline, agent, tts = make_pipeline()
+
+    assert pipeline.transcribe_audio(b"\x01\x00" * 320, 16_000) == "build the project"
+    assert pipeline.try_transcribe_audio(b"\x01\x00" * 320, 16_000) == "build the project"
+    assert agent.prompts == []
+    assert tts.texts == []
+
+
 def test_voice_input_uses_same_agent_after_vad_and_asr() -> None:
     pipeline, agent, tts = make_pipeline()
     assert pipeline.feed_audio(frame(1000)) is None

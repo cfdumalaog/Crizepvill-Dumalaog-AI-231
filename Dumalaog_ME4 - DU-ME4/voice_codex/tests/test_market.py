@@ -8,6 +8,7 @@ def test_market_aliases_and_direct_prompt_detection() -> None:
     assert _market_symbol("What is the recent stock price of GCash?") == "gcash"
     assert _market_symbol("What is the recent stock price of Ayala Corporation?") == "ayala corporation"
     assert _market_symbol("Give me a quick health check") is None
+    assert _market_symbol("What is the unit price for Coca-Cola Can 330ml in the inventory workbook?") is None
 
 
 def test_structured_quote_parser_returns_price_and_as_of() -> None:

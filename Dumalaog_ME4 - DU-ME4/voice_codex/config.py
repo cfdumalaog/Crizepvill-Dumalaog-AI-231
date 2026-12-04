@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+PERMISSION_MODES = ("full_access", "workspace_write", "read_only")
+DEFAULT_PERMISSION_MODE = "full_access"
+
+
 @dataclass(frozen=True, slots=True)
 class VoiceConfig:
     """Configuration for the Codex voice adapter.
@@ -44,10 +48,16 @@ class VoiceConfig:
     asr_fallback_model_dir: str = ""
     asr_moonshine_model_arch: str = "small_streaming"
     asr_moonshine_model_dir: str = ""
+    asr_gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    asr_gemini_model: str = "gemini-3.5-flash-lite"
+    asr_gemini_api_key_env: str = "GEMINI_API_KEY"
+    asr_gemini_timeout_s: float = 20.0
     tts_base_url: str = "http://10.153.60.233:8001/v1"
     tts_model: str = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
     tts_voice: str = "aiden"
     tts_api_key_env: str = "QWEN_INSTRUCT_API_KEY"
+    pi_service_url: str = ""
+    permission_mode: str = DEFAULT_PERMISSION_MODE
     sample_rate: int = 16_000
     frame_ms: int = 20
 
@@ -57,6 +67,20 @@ class VoiceConfig:
         codex_home = Path(
             os.getenv("CODEX_QWEN_VOICE_CODEX_HOME", str(root / "runtime" / "codex-home"))
         ).expanduser()
+        if os.name == "nt":
+            local_asr_root = Path(
+                os.getenv("LOCALAPPDATA", str(Path.home()))
+            ) / "DU-ME4" / "asr-cache"
+            default_whisper_cache = local_asr_root / "huggingface"
+            default_moonshine_cache = local_asr_root / "moonshine"
+        else:
+            # The Pi deployment already uses these user-scoped caches and the
+            # systemd unit supplies the same values explicitly.
+            default_whisper_cache = Path.home() / ".cache" / "huggingface" / "hub"
+            default_moonshine_cache = Path.home() / ".cache" / "moonshine"
+        permission_mode = os.getenv("ME4_PERMISSION_MODE", DEFAULT_PERMISSION_MODE).strip().lower()
+        if permission_mode not in PERMISSION_MODES:
+            permission_mode = DEFAULT_PERMISSION_MODE
         return cls(
             repo_root=root,
             codex_home=codex_home,
@@ -93,9 +117,20 @@ class VoiceConfig:
             asr_fallback_compute_type=os.getenv(
                 "ME4_ASR_FALLBACK_COMPUTE_TYPE", "int8"
             ),
-            asr_fallback_model_dir=os.getenv("ME4_ASR_FALLBACK_MODEL_DIR", ""),
+            asr_fallback_model_dir=os.getenv(
+                "ME4_ASR_FALLBACK_MODEL_DIR", str(default_whisper_cache)
+            ),
             asr_moonshine_model_arch=os.getenv("ME4_MOONSHINE_MODEL_ARCH", "small_streaming"),
-            asr_moonshine_model_dir=os.getenv("ME4_MOONSHINE_MODEL_DIR", ""),
+            asr_moonshine_model_dir=os.getenv(
+                "ME4_MOONSHINE_MODEL_DIR", str(default_moonshine_cache)
+            ),
+            asr_gemini_base_url=os.getenv(
+                "ME4_GEMINI_ASR_BASE_URL",
+                "https://generativelanguage.googleapis.com/v1beta",
+            ),
+            asr_gemini_model=os.getenv("ME4_GEMINI_ASR_MODEL", "gemini-3.5-flash-lite"),
+            asr_gemini_api_key_env=os.getenv("ME4_GEMINI_ASR_API_KEY_ENV", "GEMINI_API_KEY"),
+            asr_gemini_timeout_s=float(os.getenv("ME4_GEMINI_ASR_TIMEOUT_S", "20")),
             tts_base_url=os.getenv(
                 "QWEN_TTS_BASE_URL",
                 os.getenv("QWEN_INSTRUCT_TTS_BASE_URL", "http://10.153.60.233:8001/v1"),
@@ -105,6 +140,8 @@ class VoiceConfig:
             ),
             tts_voice=os.getenv("QWEN_TTS_VOICE", "aiden"),
             tts_api_key_env=os.getenv("QWEN_TTS_API_KEY_ENV", "QWEN_INSTRUCT_API_KEY"),
+            pi_service_url=os.getenv("ME4_PI_SERVICE_URL", "").strip().rstrip("/"),
+            permission_mode=permission_mode,
             sample_rate=int(os.getenv("CODEX_AUDIO_SAMPLE_RATE", "16000")),
             frame_ms=int(os.getenv("CODEX_AUDIO_FRAME_MS", "20")),
         )

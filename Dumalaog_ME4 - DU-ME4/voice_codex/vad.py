@@ -11,7 +11,7 @@ class VadConfig:
     frame_ms: int = 20
     start_rms: float = 500.0
     stop_rms: float = 260.0
-    end_silence_ms: int = 480
+    end_silence_ms: int = 3000
     min_speech_ms: int = 120
 
 

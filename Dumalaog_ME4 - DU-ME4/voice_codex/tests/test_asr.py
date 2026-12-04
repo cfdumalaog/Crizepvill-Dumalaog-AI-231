@@ -61,6 +61,31 @@ def test_legacy_transcriptions_protocol_remains_explicit(monkeypatch) -> None:
     assert urls == ["http://qwen.test/v1/audio/transcriptions"]
 
 
+def test_gemini_audio_uses_generate_content_and_protected_header(monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    calls: list[tuple[str, dict[str, object], dict[str, str]]] = []
+
+    def fake_urlopen(req, timeout):
+        del timeout
+        calls.append((req.full_url, json.loads(req.data.decode("utf-8")), dict(req.header_items())))
+        return _Response({"candidates": [{"content": {"parts": [{"text": " hello from Gemini "}]}}]})
+
+    monkeypatch.setattr(asr.request, "urlopen", fake_urlopen)
+    result = asr.GeminiAsr(
+        base_url="https://generativelanguage.googleapis.com/v1beta",
+        model="gemini-3.5-flash-lite",
+    ).transcribe(b"\x00\x00" * 32, 16_000)
+
+    assert result == "hello from Gemini"
+    assert calls[0][0].endswith("/models/gemini-3.5-flash-lite:generateContent")
+    assert "test-gemini-key" not in calls[0][0]
+    headers = {key.lower(): value for key, value in calls[0][2].items()}
+    assert headers["x-goog-api-key"] == "test-gemini-key"
+    part = calls[0][1]["contents"][0]["parts"][0]
+    assert part["inline_data"]["mime_type"] == "audio/wav"
+    assert calls[0][1]["generationConfig"]["temperature"] == 0
+
+
 def test_whisper_fallback_uses_multipart_transcription(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     calls: list[tuple[str, bytes, dict[str, str]]] = []
@@ -101,6 +126,7 @@ def test_local_faster_whisper_transcribes_16khz_pcm(monkeypatch) -> None:
             assert model == "base"
             assert kwargs["device"] == "cpu"
             assert kwargs["compute_type"] == "int8"
+            assert kwargs["local_files_only"] is True
 
         def transcribe(self, audio, **kwargs):
             assert len(audio) == 32
@@ -162,9 +188,28 @@ def test_moonshine_transcribes_pcm16_with_lazy_model_resolution(monkeypatch) -> 
             get_model_for_language=fake_get_model_for_language,
         ),
     )
-    result = asr.MoonshineAsr(model_arch="tiny_streaming", model_cache_dir="~/moonshine-test").transcribe(
+    result = asr.MoonshineAsr(
+        model_arch="tiny_streaming",
+        model_cache_dir="~/moonshine-test",
+        local_files_only=False,
+    ).transcribe(
         b"\x00\x00\x00\x04" * 8,
         16_000,
     )
     assert result == "moonshine transcript"
     assert calls == [("en", "tiny-streaming", asr.Path("~/moonshine-test").expanduser())]
+
+
+def test_local_faster_whisper_close_releases_native_model() -> None:
+    class FakeModel:
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    adapter = asr.FasterWhisperAsr()
+    model = FakeModel()
+    adapter._model = model
+    adapter.close()
+    assert model.closed is True
+    assert adapter._model is None

@@ -38,7 +38,7 @@ def _looks_like_rag(prompt: str) -> bool:
             "cite",
             "document set",
         )
-    )
+    ) or bool(re.search(r"\b(?:documents?|docs?|reference\s+files?|zip)\b", lowered))
 
 
 def _looks_like_web_search(prompt: str) -> bool:
@@ -61,7 +61,7 @@ def _looks_like_web_search(prompt: str) -> bool:
 
 def _web_query(prompt: str) -> str:
     value = re.sub(
-        r"\b(?:please\s+)?(?:search the web|search online|web search|look(?: it)? up|browse the web)\b",
+        r"\b(?:please\s+)?(?:search the web|search online|web search|look(?: it)? up|browse the web)(?:\s+for)?\b",
         " ",
         prompt,
         flags=re.I,
@@ -121,6 +121,11 @@ def _market_symbol(prompt: str) -> str | None:
     """Return the company query for a live public-market lookup."""
 
     lowered = prompt.lower()
+    # Product unit prices in a supplied inventory workbook are local-RAG
+    # facts, not public-market requests. Keep the structured quote branch
+    # reserved for explicit stock/share/quote questions.
+    if any(term in lowered for term in ("inventory", "workbook", "sku", "unit price", "supplier")):
+        return None
     if not any(term in lowered for term in ("stock", "share", "quote", "ticker", "price")):
         return None
     match = re.search(r"\b(?:pse|ps)\s*[: ]\s*([a-z][a-z0-9.]{1,9})\b", lowered)
@@ -362,9 +367,11 @@ class CodexTaskManager:
                 with self._lock:
                     self._event(record, "running", "RETRIEVAL CONTEXT", "Collecting bounded workspace evidence")
                 prompt, evidence_count = build_rag_prompt(record.prompt, self.retriever)
-                memory_context = self._memory_context(record.prompt)
-                if memory_context:
-                    prompt += "\n\nRelevant long-term memory evidence:\n" + memory_context
+                # RAG answers must stay grounded in the supplied workspace
+                # corpus. Lexical long-term memory can match a common word
+                # from an unrelated earlier task and contaminate a summary.
+                # Conversation continuity remains in the agent thread; memory
+                # is deliberately not injected into document-grounded turns.
                 with self._lock:
                     record.evidence_count = evidence_count
                     self._event(

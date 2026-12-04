@@ -25,6 +25,7 @@ class CodexSession:
     _codex: object | None = None
     _thread: object | None = None
     _sandbox: object | None = None
+    _approval_mode: object | None = None
     _client_lock: threading.Lock = field(default_factory=threading.Lock)
     _primary_lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -39,7 +40,7 @@ class CodexSession:
             if str(sdk_src) not in sys.path:
                 sys.path.insert(0, str(sdk_src))
             try:
-                from openai_codex import Codex, CodexConfig, Sandbox
+                from openai_codex import ApprovalMode, Codex, CodexConfig, Sandbox
             except ImportError as exc:
                 raise RuntimeError(
                     "The DU-ME 4 agent runtime dependencies are missing. Install the "
@@ -56,13 +57,25 @@ class CodexSession:
             )
             self._codex = Codex(config=runtime_config)
             self._sandbox = Sandbox
+            self._approval_mode = ApprovalMode
 
     def _new_thread(self, *, read_only: bool = False) -> object:
         self._ensure_client()
         if self._codex is None or self._sandbox is None:
             raise RuntimeError("DU-ME 4 agent client did not start")
-        sandbox = self._sandbox.read_only if read_only else self._sandbox.workspace_write
+        if read_only:
+            sandbox = self._sandbox.read_only
+            approval_mode = self._approval_mode.auto_review
+        else:
+            permission_mode = self.config.permission_mode
+            sandbox = getattr(self._sandbox, permission_mode, self._sandbox.full_access)
+            approval_mode = (
+                self._approval_mode.deny_all
+                if permission_mode == "full_access"
+                else self._approval_mode.auto_review
+            )
         return self._codex.thread_start(
+            approval_mode=approval_mode,
             model=self.config.model,
             model_provider=self.config.model_provider,
             cwd=str(self.config.workspace_root or self.config.repo_root),
@@ -90,11 +103,24 @@ class CodexSession:
 
     def run(self, prompt: str) -> str:
         """Run on the primary conversation thread, preserving its context."""
-        self.start()
-        if self._thread is None:
-            raise RuntimeError("DU-ME 4 session did not create a conversation")
         with self._primary_lock:
+            self.start()
+            if self._thread is None:
+                raise RuntimeError("DU-ME 4 session did not create a conversation")
             return self._run_thread(self._thread, prompt)
+
+    def reset_conversation(self) -> None:
+        """Forget the primary conversation while keeping the app-server client.
+
+        The UI's New conversation action must not reuse the previous provider
+        thread. The lock lets an in-flight primary turn finish before its
+        thread is discarded; the next primary turn creates a fresh thread.
+        Isolated background workers use separate ``CodexSession`` instances
+        and are not affected.
+        """
+
+        with self._primary_lock:
+            self._thread = None
 
     def run_isolated(self, prompt: str, *, read_only: bool = False) -> str:
         """Run an independent turn concurrently on the same agent app-server.
@@ -127,6 +153,7 @@ class CodexSession:
         self._codex = None
         self._thread = None
         self._sandbox = None
+        self._approval_mode = None
 
     def __enter__(self) -> "CodexSession":
         self.start()

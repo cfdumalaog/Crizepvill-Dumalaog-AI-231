@@ -15,7 +15,13 @@ def test_config_defaults_keep_qwen_text_on_responses_api(tmp_path: Path) -> None
     assert config.asr_fallback_model == "whisper-1"
     assert config.asr_fallback_device == "cpu"
     assert config.asr_fallback_compute_type == "int8"
+    assert config.asr_fallback_model_dir.endswith("DU-ME4\\asr-cache\\huggingface")
     assert config.asr_moonshine_model_arch == "small_streaming"
+    assert config.asr_moonshine_model_dir.endswith("DU-ME4\\asr-cache\\moonshine")
+    assert config.asr_gemini_base_url == "https://generativelanguage.googleapis.com/v1beta"
+    assert config.asr_gemini_model == "gemini-3.5-flash-lite"
+    assert config.asr_gemini_api_key_env == "GEMINI_API_KEY"
+    assert config.asr_gemini_timeout_s == 20.0
     assert config.tts_base_url == "http://10.153.60.233:8001/v1"
     assert config.tts_model == "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
     assert config.tts_voice == "aiden"

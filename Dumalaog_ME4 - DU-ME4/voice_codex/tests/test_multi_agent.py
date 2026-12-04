@@ -31,7 +31,7 @@ def test_independent_prompts_overlap() -> None:
     result = MultiAgentCoordinator(agent, max_workers=3).run_many(["one", "two", "three"])
     assert result == {"0": "one", "1": "two", "2": "three"}
     assert agent.started == 3
-    assert agent.peak >= 2
+    assert agent.peak >= 3
 
 
 def test_specialist_team_reports_roles_and_partial_errors() -> None:

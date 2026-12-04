@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import array
+import gc
 import io
 import json
 import os
@@ -13,6 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 from urllib import request
+from urllib.parse import quote
+
+from .local_asr_models import MOONSHINE_SPECS, moonshine_model_root
 
 
 class Asr(Protocol):
@@ -164,6 +168,71 @@ class OpenAICompatibleAsr:
 
 
 @dataclass(slots=True)
+class GeminiAsr:
+    """Gemini audio-to-text adapter using the public GenerateContent API."""
+
+    base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    model: str = "gemini-3.5-flash-lite"
+    api_key_env: str = "GEMINI_API_KEY"
+    timeout_s: float = 20.0
+    language: str | None = "en"
+    prompt: str = (
+        "Transcribe the spoken audio exactly. The speaker uses English, Filipino, "
+        "Tagalog, or Taglish. Return only the words actually spoken in Latin script. "
+        "Do not translate, summarize, or output Chinese, Japanese, Korean, or other "
+        "CJK characters. If the audio is silent or unintelligible, return an empty "
+        "transcript."
+    )
+    max_tokens: int = 256
+
+    def transcribe(self, pcm16: bytes, sample_rate: int) -> str:
+        api_key = os.getenv(self.api_key_env)
+        if not api_key:
+            raise RuntimeError(f"{self.api_key_env} is not configured")
+        wav = pcm16_to_wav(pcm16, sample_rate)
+        payload = {
+            "contents": [{
+                "parts": [
+                    {
+                        "inline_data": {
+                            "mime_type": "audio/wav",
+                            "data": base64.b64encode(wav).decode("ascii"),
+                        }
+                    },
+                    {"text": self.prompt},
+                ]
+            }],
+            "generationConfig": {
+                "temperature": 0,
+                "maxOutputTokens": max(1, int(self.max_tokens)),
+            },
+        }
+        endpoint = (
+            f"{self.base_url.rstrip('/')}/models/"
+            f"{quote(self.model, safe='')}:generateContent"
+        )
+        response = request.urlopen(
+            request.Request(
+                endpoint,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+            ),
+            timeout=self.timeout_s,
+        )
+        result = json.loads(response.read().decode("utf-8"))
+        text_parts: list[str] = []
+        for candidate in result.get("candidates", []) or []:
+            content = candidate.get("content", {}) if isinstance(candidate, dict) else {}
+            for part in content.get("parts", []) or []:
+                if isinstance(part, dict) and part.get("text"):
+                    text_parts.append(str(part["text"]))
+        return sanitize_transcript(" ".join(text_parts), self.language)
+
+
+@dataclass(slots=True)
 class OpenAIWhisperAsr:
     """OpenAI Whisper ``/audio/transcriptions`` fallback adapter.
 
@@ -234,6 +303,8 @@ class FasterWhisperAsr:
     device: str = "cpu"
     compute_type: str = "int8"
     model_download_root: str | None = None
+    revision: str | None = None
+    local_files_only: bool = True
     language: str | None = "en"
     initial_prompt: str | None = "English, Filipino, Tagalog, or Taglish conversation."
     beam_size: int = 1
@@ -255,7 +326,20 @@ class FasterWhisperAsr:
             }
             if self.model_download_root:
                 kwargs["download_root"] = self.model_download_root
-            self._model = WhisperModel(self.model, **kwargs)
+            try:
+                self._model = WhisperModel(
+                    self.model,
+                    local_files_only=self.local_files_only,
+                    revision=self.revision,
+                    **kwargs,
+                )
+            except Exception as exc:
+                if self.local_files_only:
+                    raise RuntimeError(
+                        f"Faster-Whisper {self.model!r} is not installed in the local cache; "
+                        "run voice_codex/scripts/prepare_local_asr_models.py first"
+                    ) from exc
+                raise
         return self._model
 
     def transcribe(self, pcm16: bytes, sample_rate: int) -> str:
@@ -290,6 +374,19 @@ class FasterWhisperAsr:
         # provider outage and should not be rendered as a red error banner.
         return sanitize_transcript(text, self.language)
 
+    def close(self) -> None:
+        """Release the native model and its memory before another ASR is selected."""
+
+        model = self._model
+        self._model = None
+        if model is None:
+            return
+        close = getattr(model, "close", None)
+        if callable(close):
+            close()
+        del model
+        gc.collect()
+
 
 @dataclass(slots=True)
 class MoonshineAsr:
@@ -304,6 +401,7 @@ class MoonshineAsr:
     language: str = "en"
     model_arch: str = "small_streaming"
     model_cache_dir: str | None = None
+    local_files_only: bool = True
     _transcriber: Any = field(default=None, init=False, repr=False)
 
     def _get_transcriber(self) -> Any:
@@ -333,11 +431,41 @@ class MoonshineAsr:
             if str(self.model_cache_dir or "").strip()
             else None
         )
-        model_path, resolved_arch = get_model_for_language(
-            str(self.language or "en").strip().lower() or "en",
-            arch,
-            cache_root=cache_root,
-        )
+        if self.local_files_only:
+            if cache_root is None:
+                from moonshine_voice.download import get_cache_dir
+
+                cache_root = get_cache_dir()
+            mode = requested_arch.lower()
+            spec = MOONSHINE_SPECS.get(
+                "moonshine_tiny" if mode == "tiny_streaming" else "moonshine"
+                if mode == "small_streaming"
+                else ""
+            )
+            if spec is None:
+                raise RuntimeError(
+                    f"unsupported cache-only Moonshine architecture: {self.model_arch}"
+                )
+            model_root = moonshine_model_root(cache_root, spec.mode)
+            missing = [
+                name
+                for name, expected_size in spec.required_sizes
+                if not (model_root / name).is_file()
+                or (model_root / name).stat().st_size != expected_size
+            ]
+            if missing:
+                raise RuntimeError(
+                    "Moonshine model is not installed or failed its size check: "
+                    + ", ".join(missing)
+                    + "; run voice_codex/scripts/prepare_local_asr_models.py first"
+                )
+            model_path, resolved_arch = str(model_root), arch
+        else:
+            model_path, resolved_arch = get_model_for_language(
+                str(self.language or "en").strip().lower() or "en",
+                arch,
+                cache_root=cache_root,
+            )
         self._transcriber = Transcriber(model_path, model_arch=resolved_arch)
         return self._transcriber
 

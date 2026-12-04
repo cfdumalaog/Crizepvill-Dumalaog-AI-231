@@ -26,16 +26,31 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "audio-signal" in DUME_INDEX_HTML
     assert "signal captured" in DUME_INDEX_HTML
     assert "MIC MUTED · no capture" in DUME_INDEX_HTML
+    assert 'id="vad-sensitivity"' in DUME_INDEX_HTML
+    assert 'VAD filter' in DUME_INDEX_HTML
+    assert 'class="vad-control-row"' in DUME_INDEX_HTML
+    assert 'class="vad-control"' not in DUME_INDEX_HTML
+    assert "/api/vad" in DUME_INDEX_HTML
+    assert "browserVadThresholds" in DUME_INDEX_HTML
     assert "activity-log" in DUME_INDEX_HTML
     assert "Thinking / tool activity" in DUME_INDEX_HTML
     assert "activity-event-function" in DUME_INDEX_HTML
     assert "mic-select" in DUME_INDEX_HTML
     assert "speaker-select" in DUME_INDEX_HTML
+    assert "connect-pi-audio" in DUME_INDEX_HTML
+    assert "Connect Pi audio" in DUME_INDEX_HTML
+    assert "audio-route-status" in DUME_INDEX_HTML
+    assert "permission-select" in DUME_INDEX_HTML
+    assert "/api/permissions" in DUME_INDEX_HTML
+    assert "Full permission" in DUME_INDEX_HTML
+    assert "full_access" in DUME_INDEX_HTML
     assert "mic-icon" in DUME_INDEX_HTML
     assert "microphoneIcon" in DUME_INDEX_HTML
     assert "layers-toggle" in DUME_INDEX_HTML
     assert "Model layers" in DUME_INDEX_HTML
     assert "Add model…" in DUME_INDEX_HTML
+    assert "only the selected provider runs" in DUME_INDEX_HTML
+    assert "no automatic Qwen→Whisper fallback" in DUME_INDEX_HTML
     assert "layer-setup-overlay" in DUME_INDEX_HTML
     assert 'id="layer-setup-voice-wrap" hidden' in DUME_INDEX_HTML
     assert "layerSetupVoiceWrap.hidden = !isTts" in DUME_INDEX_HTML
@@ -47,6 +62,8 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "stale turn must" in DUME_INDEX_HTML
     assert "turn.generation !== browserVoiceGeneration" in DUME_INDEX_HTML
     assert "assistantSpeaking" in DUME_INDEX_HTML
+    assert "const speaking = assistantSpeaking || hudMode === 'SPEAKING'" in DUME_INDEX_HTML
+    assert "if(assistantSpeaking){setHud('SPEAKING');return;}" in DUME_INDEX_HTML
     assert "cancelBrowserTurns" in DUME_INDEX_HTML
     assert "state.vad_active" in DUME_INDEX_HTML
     assert "renderMarkdown" in DUME_INDEX_HTML
@@ -62,6 +79,8 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "getByteTimeDomainData" in DUME_INDEX_HTML
     assert "Playback interrupted by microphone activity" in DUME_INDEX_HTML
     assert "stopPlayback" in DUME_INDEX_HTML
+    assert "speech-fallback" not in DUME_INDEX_HTML
+    assert "Voice playback unavailable" in DUME_INDEX_HTML
     assert "warmupUntil = performance.now() + 650" in DUME_INDEX_HTML
     assert "loudFrames >= 5" in DUME_INDEX_HTML
     assert "restart-service" in DUME_INDEX_HTML
@@ -75,10 +94,20 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "Microphone muted" in DUME_INDEX_HTML
     assert "Pause microphone" not in DUME_INDEX_HTML
     assert "Resume microphone" not in DUME_INDEX_HTML
-    assert "/api/pi-mic/devices" in DUME_INDEX_HTML
+    assert "/api/pi-audio/devices" in DUME_INDEX_HTML
+    assert "/api/pi-audio/play" in DUME_INDEX_HTML
+    assert "Pi microphone · " in DUME_INDEX_HTML
+    assert "Pi speaker · " in DUME_INDEX_HTML
+    assert "selectableAudioLabel" in DUME_INDEX_HTML
     assert "/api/pi-mic/start" in DUME_INDEX_HTML
     assert "/api/pi-mic/result" in DUME_INDEX_HTML
     assert "processBrowserAudio" in DUME_INDEX_HTML
+    assert 'id="live-transcript"' in DUME_INDEX_HTML
+    assert "/api/voice/partial" in DUME_INDEX_HTML
+    assert "/api/voice/transcribe" in DUME_INDEX_HTML
+    assert "requestBrowserPartialTranscript" in DUME_INDEX_HTML
+    assert "browserPartialIntervalMs = 2000" in DUME_INDEX_HTML
+    assert "partial_transcript" in DUME_INDEX_HTML
     assert "orbHue" in DUME_INDEX_HTML
     assert "orbPhase" in DUME_INDEX_HTML
     assert "hud-metrics" in DUME_INDEX_HTML
@@ -91,10 +120,13 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "if (microphoneMuted) stopDuplexMonitor();" in DUME_INDEX_HTML
     assert "requestAnimationFrame(hudFrame)" in DUME_INDEX_HTML
     assert "face_model" not in DUME_INDEX_HTML
-    assert "Transcribing live turn" in DUME_INDEX_HTML
+    assert "Transcribing voice turn" in DUME_INDEX_HTML
+    assert "submitted latest partial transcript" in DUME_INDEX_HTML
     assert "No usable microphone signal" in DUME_INDEX_HTML
     assert "lastVoiceErrorAt" in DUME_INDEX_HTML
-    assert "browserVadSilenceMs = 720" in DUME_INDEX_HTML
+    assert "browserVadSilenceMs = 3000" in DUME_INDEX_HTML
+    assert "browserVadMaxSpeechMs" not in DUME_INDEX_HTML
+    assert "browserVoiceRequestTimeoutMs = 45000" in DUME_INDEX_HTML
     assert "files-tools-nav" in DUME_INDEX_HTML
     assert "/api/workspace" in DUME_INDEX_HTML
     assert "workspace-preview" in DUME_INDEX_HTML

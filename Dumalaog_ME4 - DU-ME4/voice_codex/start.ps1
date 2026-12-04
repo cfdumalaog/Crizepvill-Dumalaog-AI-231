@@ -51,6 +51,25 @@ function Get-SecretLineValue {
     return $null
 }
 
+function Get-SecretLastToken {
+    param(
+        [string[]]$Lines,
+        [string]$Pattern
+    )
+    foreach ($line in $Lines) {
+        if ($line -match $Pattern) {
+            $tokens = $line.Trim() -split '\s+'
+            if ($tokens.Count -gt 0) {
+                $candidate = $tokens[-1].Trim().Trim('`"''')
+                if (-not [string]::IsNullOrWhiteSpace($candidate)) {
+                    return $candidate
+                }
+            }
+        }
+    }
+    return $null
+}
+
 $secretCandidates = @()
 if (-not [string]::IsNullOrWhiteSpace($QwenTextSecretFile)) {
     $secretCandidates += $QwenTextSecretFile
@@ -73,23 +92,31 @@ if ([string]::IsNullOrWhiteSpace($QwenTextSecretFile) -and -not [string]::IsNull
     $QwenTextSecretFile = $me4SecretFile
 }
 
-# Prefer an explicit binary, then discover the installed native Codex package
-# used by the desktop environment. The Python SDK needs an executable path;
-# it does not resolve the npm shim reliably from every PowerShell host.
-if ([string]::IsNullOrWhiteSpace($env:CODEX_BIN)) {
-    $codexCommand = Get-Command 'codex.exe' -ErrorAction SilentlyContinue
-    if ($null -eq $codexCommand) { $codexCommand = Get-Command 'codex' -ErrorAction SilentlyContinue }
-    if ($null -ne $codexCommand -and -not [string]::IsNullOrWhiteSpace($codexCommand.Source)) {
-        $env:CODEX_BIN = $codexCommand.Source
-    } else {
-        $installed = Join-Path $env:APPDATA 'npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe'
-        if (Test-Path -LiteralPath $installed -PathType Leaf) {
-            $env:CODEX_BIN = $installed
-        }
-        # If no native executable is on PATH, leave CODEX_BIN unset. The
-        # editable sdk/python install provides the pinned runtime package and
-        # the Python SDK can resolve its bundled executable.
-    }
+# Resolve a real native runtime path before Python starts. A stale inherited
+# CODEX_BIN (for example, a display label from an older launcher) must not win
+# over the installed desktop runtime. The Python SDK cannot run the npm shim;
+# it needs the executable itself.
+$codexCandidates = @()
+if (-not [string]::IsNullOrWhiteSpace($env:CODEX_BIN)) { $codexCandidates += $env:CODEX_BIN }
+if (-not [string]::IsNullOrWhiteSpace($env:CODEX_APP_RUNTIME_CLI_PATH)) { $codexCandidates += $env:CODEX_APP_RUNTIME_CLI_PATH }
+$codexCommand = Get-Command 'codex.exe' -ErrorAction SilentlyContinue
+if ($null -eq $codexCommand) { $codexCommand = Get-Command 'codex' -ErrorAction SilentlyContinue }
+if ($null -ne $codexCommand -and -not [string]::IsNullOrWhiteSpace($codexCommand.Source)) {
+    $codexCandidates += $codexCommand.Source
+}
+$codexCandidates += @(
+    (Join-Path $env:APPDATA 'npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe'),
+    (Join-Path $env:APPDATA 'npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\codex.exe')
+)
+$resolvedCodexBin = $codexCandidates |
+    Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+    Select-Object -First 1
+if (-not [string]::IsNullOrWhiteSpace($resolvedCodexBin)) {
+    $env:CODEX_BIN = $resolvedCodexBin
+} else {
+    Remove-Item Env:CODEX_BIN -ErrorAction SilentlyContinue
+    # The Python SDK may resolve its bundled runtime when the published
+    # codex-cli-bin package is installed in the selected .venv.
 }
 
 # Existing Qwen services used by the ME3 handoff. Explicit environment values
@@ -111,6 +138,12 @@ if ([string]::IsNullOrWhiteSpace($env:QWEN_TTS_BASE_URL)) {
         'http://10.153.60.233:8001/v1'
     }
 }
+# The desktop UI proxies Pi microphone and speaker discovery/playback through
+# the Pi's Tailscale address. Override this for a different Pi or a LAN-only
+# setup. The Pi launcher itself leaves this unset and uses local devices.
+if ([string]::IsNullOrWhiteSpace($env:ME4_PI_SERVICE_URL)) {
+    $env:ME4_PI_SERVICE_URL = 'http://100.113.76.2:8130'
+}
 $env:QWEN_ASR_MODEL = if ([string]::IsNullOrWhiteSpace($env:QWEN_ASR_MODEL)) {
     'Qwen/Qwen2-Audio-7B-Instruct'
 } else { $env:QWEN_ASR_MODEL }
@@ -120,9 +153,9 @@ $env:QWEN_TTS_MODEL = if ([string]::IsNullOrWhiteSpace($env:QWEN_TTS_MODEL)) {
 $env:QWEN_TTS_VOICE = if ([string]::IsNullOrWhiteSpace($env:QWEN_TTS_VOICE)) {
     'aiden'
 } else { $env:QWEN_TTS_VOICE }
-$env:ME4_ASR_FALLBACK_PROVIDER = if ([string]::IsNullOrWhiteSpace($env:ME4_ASR_FALLBACK_PROVIDER)) {
-    'whisper'
-} else { $env:ME4_ASR_FALLBACK_PROVIDER }
+# ASR is selected explicitly through ME4_ASR_MODE or the Layers panel. Do not
+# seed a primary-plus-fallback chain; the selected provider is the only one
+# invoked for a turn.
 $env:ME4_ASR_FALLBACK_BASE_URL = if ([string]::IsNullOrWhiteSpace($env:ME4_ASR_FALLBACK_BASE_URL)) {
     'https://api.openai.com/v1'
 } else { $env:ME4_ASR_FALLBACK_BASE_URL }
@@ -132,6 +165,16 @@ $env:ME4_ASR_FALLBACK_MODEL = if ([string]::IsNullOrWhiteSpace($env:ME4_ASR_FALL
 $env:ME4_ASR_FALLBACK_API_KEY_ENV = if ([string]::IsNullOrWhiteSpace($env:ME4_ASR_FALLBACK_API_KEY_ENV)) {
     'OPENAI_API_KEY'
 } else { $env:ME4_ASR_FALLBACK_API_KEY_ENV }
+# Local ASR weights live in a private application cache. The runtime is
+# cache-only; populate this directory explicitly with
+# scripts/prepare_local_asr_models.py before selecting a local model.
+$localAsrCacheRoot = Join-Path $env:LOCALAPPDATA 'DU-ME4\asr-cache'
+$env:ME4_ASR_FALLBACK_MODEL_DIR = if ([string]::IsNullOrWhiteSpace($env:ME4_ASR_FALLBACK_MODEL_DIR)) {
+    Join-Path $localAsrCacheRoot 'huggingface'
+} else { $env:ME4_ASR_FALLBACK_MODEL_DIR }
+$env:ME4_MOONSHINE_MODEL_DIR = if ([string]::IsNullOrWhiteSpace($env:ME4_MOONSHINE_MODEL_DIR)) {
+    Join-Path $localAsrCacheRoot 'moonshine'
+} else { $env:ME4_MOONSHINE_MODEL_DIR }
 
 # Resolve the LLM key from an explicit Qwen3.8 process credential, the
 # protected Qwen handoff file, or the existing user-scoped DPAPI helper. It
@@ -147,11 +190,11 @@ if ($null -eq $llmKey) {
     }
     if (Test-Path -LiteralPath $QwenTextSecretFile -PathType Leaf) {
         $textSecretLines = [IO.File]::ReadAllLines($QwenTextSecretFile)
-        $llmKey = Get-SecretLineValue $textSecretLines '(?i)^\s*Qwen\s*3\.(?:6|8).*?:.*?(?<value>\S+)\s*$'
+        $llmKey = Get-SecretLastToken $textSecretLines '(?i)^\s*Qwen\s*3\.(?:6|8).*?:.*$'
     }
 }
 if ($null -eq $llmKey -and $me4SecretLines.Count -gt 0) {
-    $llmKey = Get-SecretLineValue $me4SecretLines '(?i)^\s*Qwen\s*3\.(?:6|8).*?:.*?(?<value>\S+)\s*$'
+    $llmKey = Get-SecretLastToken $me4SecretLines '(?i)^\s*Qwen\s*3\.(?:6|8).*?:.*$'
 }
 foreach ($scope in 'Process', 'User', 'Machine') {
     if ($null -eq $llmKey) {

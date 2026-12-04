@@ -63,6 +63,22 @@ def test_pi_microphone_lists_only_input_devices(monkeypatch) -> None:
     assert devices[1]["default"] is False
 
 
+def test_pi_audio_lists_filter_virtual_and_wrong_direction_devices(monkeypatch) -> None:
+    fake_sounddevice = SimpleNamespace(
+        default=SimpleNamespace(device=(1, 4)),
+        query_devices=lambda: [
+            {"name": "USB microphone", "max_input_channels": 1, "max_output_channels": 0, "default_samplerate": 16000},
+            {"name": "Stereo Mix (virtual)", "max_input_channels": 2, "max_output_channels": 0, "default_samplerate": 48000},
+            {"name": "Pi speaker", "max_input_channels": 0, "max_output_channels": 2, "default_samplerate": 48000},
+            {"name": "System Virtual Line", "max_input_channels": 0, "max_output_channels": 2, "default_samplerate": 48000},
+        ],
+    )
+    monkeypatch.setitem(sys.modules, "sounddevice", fake_sounddevice)
+
+    assert [device["name"] for device in PiMicrophoneCapture.list_input_devices()] == ["USB microphone"]
+    assert [device["name"] for device in PiMicrophoneCapture.list_output_devices()] == ["Pi speaker"]
+
+
 def test_pi_microphone_capture_forwards_frames_and_stops(monkeypatch) -> None:
     received: list[bytes] = []
 

@@ -42,6 +42,8 @@ DUME_INDEX_HTML = r'''<!doctype html>
     .breadcrumbs strong { color:#eef1f5; font-weight:650; }
     .model-pill { display:flex; align-items:center; gap:7px; padding:6px 9px; border:1px solid #343b47; border-radius:8px; color:#aeb7c4; font-size:10px; }
     .topbar-actions { display:flex; align-items:center; gap:7px; }
+    .permission-control { display:flex; align-items:center; gap:5px; color:#8794a4; font-size:9px; }
+    .permission-control select { max-width:104px; padding:5px 6px; border:1px solid #343d49; border-radius:7px; background:#171b21; color:#cbd7e6; font-size:9px; }
     .layers-toggle { padding:6px 9px; border:1px solid #3a4657; border-radius:8px; background:#1b222b; color:#b9c9de; cursor:pointer; font-size:10px; }
     .layers-toggle:hover { border-color:#6c91bd; background:#263241; color:#fff; }
     .layers-panel { position:absolute; z-index:20; top:66px; right:18px; width:min(360px,calc(100% - 36px)); padding:13px; border:1px solid #3a4657; border-radius:12px; background:rgba(20,24,30,.98); box-shadow:0 20px 60px rgba(0,0,0,.45); }
@@ -99,7 +101,7 @@ DUME_INDEX_HTML = r'''<!doctype html>
     textarea { min-height:23px; max-height:115px; flex:1; resize:none; border:0; outline:0; background:transparent; color:var(--text); padding:6px 5px; font-size:11px; line-height:1.4; } textarea::placeholder { color:#6e7886; }
     .icon-button, .send-button { display:grid; place-items:center; width:31px; height:31px; padding:0; border:0; border-radius:8px; cursor:pointer; } .icon-button { background:transparent; color:#a5b0be; } .icon-button:hover { background:#303741; color:#fff; }
     .send-button { background:#e9eef5; color:#12151b; font-weight:850; } .send-button:hover { background:#fff; } .send-button:disabled, .icon-button:disabled { opacity:.45; cursor:wait; } .recording { background:#e96d77 !important; color:#25080c !important; }
-    .audio-controls { display:flex; gap:7px; margin:6px 3px 0; } .audio-controls label { display:flex; min-width:0; align-items:center; gap:5px; color:#7d8998; font-size:9px; } .audio-controls select { min-width:0; max-width:150px; padding:3px 5px; border:1px solid #343d49; border-radius:6px; background:#171b21; color:#bfc9d7; font-size:9px; } .composer-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:23px; margin:5px 3px 0; color:#707b89; font-size:9px; } .status-text { min-width:0; flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .audio-signal { display:inline-flex; min-width:0; flex:0 1 auto; align-items:center; gap:5px; color:#7f91a7; font:9px ui-monospace,SFMono-Regular,Consolas,monospace; white-space:nowrap; } .audio-signal-dot { width:6px; height:6px; flex:0 0 auto; border-radius:50%; background:#657386; box-shadow:0 0 0 2px rgba(101,115,134,.12); } .audio-signal.captured .audio-signal-dot { background:#55d8a0; box-shadow:0 0 8px rgba(85,216,160,.8); } .audio-signal.waiting .audio-signal-dot { background:#e6b85c; box-shadow:0 0 6px rgba(230,184,92,.5); } .audio-signal.muted .audio-signal-dot { background:#657386; box-shadow:none; } .composer-hint { flex:0 0 auto; white-space:nowrap; }
+    .audio-controls { display:flex; gap:7px; margin:6px 3px 0; } .audio-controls label { display:flex; min-width:0; align-items:center; gap:5px; color:#7d8998; font-size:9px; } .audio-controls select { min-width:0; max-width:150px; padding:3px 5px; border:1px solid #343d49; border-radius:6px; background:#171b21; color:#bfc9d7; font-size:9px; } .audio-route-actions { display:flex; align-items:center; gap:7px; margin:5px 3px 0; } .audio-route-button { padding:4px 7px; border:1px solid #527eae; border-radius:6px; background:#253d58; color:#eaf4ff; cursor:pointer; font-size:9px; } .audio-route-button:hover { background:#2f5277; } .audio-route-button:disabled { opacity:.55; cursor:wait; } .audio-route-status { min-width:0; overflow:hidden; color:#7f91a7; font-size:9px; text-overflow:ellipsis; white-space:nowrap; } .composer-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:23px; margin:5px 3px 0; color:#707b89; font-size:9px; } .status-text { min-width:0; flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .audio-signal { display:inline-flex; min-width:0; flex:0 1 auto; align-items:center; gap:5px; color:#7f91a7; font:9px ui-monospace,SFMono-Regular,Consolas,monospace; white-space:nowrap; } .audio-signal-dot { width:6px; height:6px; flex:0 0 auto; border-radius:50%; background:#657386; box-shadow:0 0 0 2px rgba(101,115,134,.12); } .audio-signal.captured .audio-signal-dot { background:#55d8a0; box-shadow:0 0 8px rgba(85,216,160,.8); } .audio-signal.waiting .audio-signal-dot { background:#e6b85c; box-shadow:0 0 6px rgba(230,184,92,.5); } .audio-signal.muted .audio-signal-dot { background:#657386; box-shadow:none; } .live-transcript { margin:4px 3px 0; padding:5px 7px; border-left:2px solid #7bb8ff; border-radius:4px; background:rgba(123,184,255,.07); color:#b9cbe3; font-size:9px; line-height:1.35; overflow-wrap:anywhere; } .vad-control-row { display:flex; align-items:center; gap:6px; min-height:20px; margin:2px 3px 0; color:#7f91a7; font-size:9px; } .vad-control-row label { flex:0 0 auto; color:#7f91a7; } .vad-control-row input[type=range] { width:96px; height:3px; accent-color:#7bb8ff; cursor:pointer; } .vad-control-row output { min-width:29px; color:#b5c9e2; font:9px ui-monospace,SFMono-Regular,Consolas,monospace; text-align:right; } .composer-hint { flex:0 0 auto; white-space:nowrap; }
     .panel-resizer { display:flex; flex:0 0 9px; align-items:center; justify-content:center; border-top:1px solid #2a3039; border-bottom:1px solid #252a31; background:#17191d; cursor:row-resize; touch-action:none; } .panel-resizer::after { width:42px; height:2px; border-radius:2px; background:#596679; content:""; } .panel-resizer:hover::after, .panel-resizer:focus-visible::after { background:#9bbcf0; } body.resizing { user-select:none; cursor:row-resize; }
     .activity-panel { display:flex; min-height:180px; flex:1 1 auto; flex-direction:column; overflow:hidden; } #activity { min-height:0; flex:1; overflow-y:auto; padding:10px 12px 15px; }
     .activity-card { margin:0 0 7px; padding:9px 10px; border:1px solid #2c333d; border-left:3px solid #667488; border-radius:8px; background:#1b1e23; } .activity-card.running { border-left-color:var(--violet); } .activity-card.queued { border-left-color:#667488; } .activity-card.completed { border-left-color:var(--green); opacity:.88; } .activity-card.failed { border-left-color:var(--red); }
@@ -136,12 +138,12 @@ DUME_INDEX_HTML = r'''<!doctype html>
       <div class="project-card"><div class="project-title">DU-ME 4 · Voice agent</div><div class="project-path">du-me-4-voice</div><div class="runtime"><span class="dot" id="runtime-dot"></span><span id="runtime-label">DU-ME 4 runtime checking</span></div></div>
     </aside>
     <main class="stage">
-      <header class="topbar"><div class="breadcrumbs"><span>DU-ME 4</span><span>/</span><strong>Voice workspace</strong></div><div class="topbar-actions"><button class="layers-toggle" id="layers-toggle" type="button">Layers</button><div class="model-pill"><span class="model-dot"></span><span id="model-label">DU-ME 4 runtime</span><span id="health">checking</span></div></div></header>
-      <aside class="layers-panel" id="layers-panel" hidden><div class="layers-head"><span>Model layers</span><span><small>live runtime</small> <button class="layers-close" id="layers-close" type="button" aria-label="Close model layers">×</button></span></div><div class="layers-grid"><label class="layer-row"><span>Model</span><select id="layer-model"></select></label><label class="layer-row"><span>ASR</span><select id="layer-asr"></select></label><label class="layer-row"><span>VAD</span><select id="layer-vad"></select></label><label class="layer-row"><span>TTS</span><select id="layer-tts"></select></label></div><button class="layers-apply" id="layers-apply" type="button">Apply layer settings</button><div class="layers-note">Each layer can use a built-in choice or Add model… to open the layer-specific API-key setup. ASR includes Faster-Whisper tiny/base and Moonshine local choices. Keys stay in the private runtime credential store and are never returned.</div><div class="layers-status" id="layers-status"></div></aside>
+      <header class="topbar"><div class="breadcrumbs"><span>DU-ME 4</span><span>/</span><strong>Voice workspace</strong></div><div class="topbar-actions"><label class="permission-control">Permissions<select id="permission-select" aria-label="Permission level"></select></label><button class="layers-toggle" id="layers-toggle" type="button">Layers</button><div class="model-pill"><span class="model-dot"></span><span id="model-label">DU-ME 4 runtime</span><span id="health">checking</span></div></div></header>
+      <aside class="layers-panel" id="layers-panel" hidden><div class="layers-head"><span>Model layers</span><span><small>live runtime</small> <button class="layers-close" id="layers-close" type="button" aria-label="Close model layers">×</button></span></div><div class="layers-grid"><label class="layer-row"><span>Model</span><select id="layer-model"></select></label><label class="layer-row"><span>ASR</span><select id="layer-asr"></select></label><label class="layer-row"><span>VAD</span><select id="layer-vad"></select></label><label class="layer-row"><span>TTS</span><select id="layer-tts"></select></label></div><button class="layers-apply" id="layers-apply" type="button">Apply layer settings</button><div class="layers-note">Each layer can use a built-in choice or Add model… to open the layer-specific API-key setup. ASR choices are independent: only the selected provider runs, with no automatic Qwen→Whisper fallback. Available local choices include Faster-Whisper tiny/base and Moonshine. Keys stay in the private runtime credential store and are never returned.</div><div class="layers-status" id="layers-status"></div></aside>
       <section class="stage-main"><div class="voice-stage" aria-label="Dynamic DU-ME 4 voice interface"><canvas id="hud-canvas"></canvas><div class="hud-topline">DYNAMIC VOICE INTERFACE</div><div class="hud-metrics" id="hud-metrics">MIC LEVEL 0% · RMS 0%</div><div class="hud-hint"><strong>MIC</strong> drives the live ring · <strong>DU-ME 4</strong> drives the activity</div><div class="hud-state" id="hud-state">IDLE</div></div><div class="stage-caption"><strong>Text and voice share the DU-ME 4 conversation.</strong><br>Long retrieval work can continue in the background while a new prompt finishes here.</div></section>
     </main>
     <section class="right-column">
-      <section class="chat-panel"><div class="panel-heading"><span>Chat conversation</span><small>DU-ME 4</small></div><div id="conversation" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>What are we building?</h1><p>Ask DU-ME 4 to inspect the repository, plan a change, or research the available evidence. Background work stays visible below.</p><div class="prompt-grid"><button class="prompt-card" data-prompt="Inspect this DU-ME 4 workspace and summarize its current architecture."><strong>Inspect the workspace</strong><span>Retrieve evidence from the workspace.</span></button><button class="prompt-card" data-prompt="Run a retrieval-oriented benchmark review of the repository docs and cite the relevant paths."><strong>Research with DU-ME 4</strong><span>Read-only retrieval and cited synthesis.</span></button><button class="prompt-card" data-prompt="Give me a one-sentence health check."><strong>Quick check</strong><span>Should finish without waiting for a long task.</span></button></div></div></div><div class="composer-area"><form id="chat-form" class="composer"><button type="button" class="icon-button" id="record" aria-label="Mute microphone" title="Mute microphone"><svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg></button><textarea id="prompt" rows="1" autocomplete="off" placeholder="Message DU-ME 4…"></textarea><button type="submit" class="send-button" id="send" aria-label="Send message">↑</button></form><div class="audio-controls"><label>Microphone<select id="mic-select" aria-label="Microphone selection"><option value="browser">Laptop microphone (browser)</option><option value="pi:default">Pi microphone (Pi default)</option></select></label><label>Speaker<select id="speaker-select" aria-label="Speaker selection"><option value="">Default speaker</option></select></label></div><div class="composer-footer"><span class="status-text" id="status"></span><span class="audio-signal muted" id="audio-signal" aria-live="polite" title="Microphone signal status"><span class="audio-signal-dot" aria-hidden="true"></span><span id="audio-signal-text">MIC MUTED · no capture</span></span><span class="composer-hint">Live web lookup · Enter ↵</span></div></div></section>
+      <section class="chat-panel"><div class="panel-heading"><span>Chat conversation</span><small>DU-ME 4</small></div><div id="conversation" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>What are we building?</h1><p>Ask DU-ME 4 to inspect the repository, plan a change, or research the available evidence. Background work stays visible below.</p><div class="prompt-grid"><button class="prompt-card" data-prompt="Inspect this DU-ME 4 workspace and summarize its current architecture."><strong>Inspect the workspace</strong><span>Retrieve evidence from the workspace.</span></button><button class="prompt-card" data-prompt="Run a retrieval-oriented benchmark review of the repository docs and cite the relevant paths."><strong>Research with DU-ME 4</strong><span>Read-only retrieval and cited synthesis.</span></button><button class="prompt-card" data-prompt="Give me a one-sentence health check."><strong>Quick check</strong><span>Should finish without waiting for a long task.</span></button></div></div></div><div class="composer-area"><form id="chat-form" class="composer"><button type="button" class="icon-button" id="record" aria-label="Mute microphone" title="Mute microphone"><svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg></button><textarea id="prompt" rows="1" autocomplete="off" placeholder="Message DU-ME 4…"></textarea><button type="submit" class="send-button" id="send" aria-label="Send message">↑</button></form><div class="audio-controls"><label>Microphone<select id="mic-select" aria-label="Microphone selection"><option value="browser">Laptop microphone (browser)</option><option value="pi:default">Pi microphone (Pi default)</option></select></label><label>Speaker<select id="speaker-select" aria-label="Speaker selection"><option value="">Default speaker</option></select></label></div><div class="audio-route-actions"><button type="button" class="audio-route-button" id="connect-pi-audio">Connect Pi audio</button><span class="audio-route-status" id="audio-route-status">Select a Pi microphone and speaker, or connect both here.</span></div><div class="composer-footer"><span class="status-text" id="status"></span><span class="audio-signal muted" id="audio-signal" aria-live="polite" title="Microphone signal status"><span class="audio-signal-dot" aria-hidden="true"></span><span id="audio-signal-text">MIC MUTED · no capture</span></span><span class="composer-hint">Live web lookup · Enter ↵</span></div><div class="live-transcript" id="live-transcript" aria-live="polite" hidden></div><div class="vad-control-row" title="Higher values accept quieter speech"><label for="vad-sensitivity">VAD filter</label><input id="vad-sensitivity" type="range" min="0" max="100" step="1" value="50" aria-label="VAD filter sensitivity"><output id="vad-sensitivity-value" for="vad-sensitivity">50%</output></div></div></section>
       <div class="panel-resizer" id="panel-resizer" role="separator" aria-label="Resize chat and background activity panels" aria-orientation="horizontal" tabindex="0"></div><section class="activity-panel"><div class="panel-heading"><span>Background activity</span><small>DU-ME 4 STAGE EVENTS</small></div><div id="activity"><div id="activity-empty" style="padding:18px 5px;color:#687484;font-size:10px;line-height:1.5;">No active work. Prompt progress, retrieval context, tool use, approvals, and completion appear here.</div></div></section>
     </section>
   </div>
@@ -184,6 +186,9 @@ DUME_INDEX_HTML = r'''<!doctype html>
     const ctx = canvas.getContext('2d');
     const micSelect = document.getElementById('mic-select');
     const speakerSelect = document.getElementById('speaker-select');
+    const connectPiAudioButton = document.getElementById('connect-pi-audio');
+    const audioRouteStatus = document.getElementById('audio-route-status');
+    const permissionSelect = document.getElementById('permission-select');
     const layersToggle = document.getElementById('layers-toggle');
     const layersPanel = document.getElementById('layers-panel');
     const layersClose = document.getElementById('layers-close');
@@ -218,6 +223,10 @@ DUME_INDEX_HTML = r'''<!doctype html>
     const hudMetrics = document.getElementById('hud-metrics');
     const audioSignal = document.getElementById('audio-signal');
     const audioSignalText = document.getElementById('audio-signal-text');
+    const liveTranscript = document.getElementById('live-transcript');
+    const vadSlider = document.getElementById('vad-sensitivity');
+    const vadSensitivityValue = document.getElementById('vad-sensitivity-value');
+    let vadSensitivity = 0.5; let vadSyncTimer = null;
     let hudMode = 'IDLE'; let inputLevel = 0; let inputRms = 0; let orbHue = 220; let orbPhase = 0; let orbRms = 0; let orbFlashUntil = 0; let orbLastTime = 0; let microphoneMuted = false;
     let recording = false; let audioContext = null; let source = null; let processor = null; let stream = null; let audioChunks = []; let currentAudio = null; let audioSourceInitialized = false;
     const panelResizer = document.getElementById('panel-resizer');
@@ -253,6 +262,11 @@ DUME_INDEX_HTML = r'''<!doctype html>
     function setHud(next) { hudMode = String(next || 'IDLE').toUpperCase(); hudState.textContent = hudMode; hudState.style.color = {IDLE:'#8fa6c4',LISTENING:'#55d8a0',THINKING:'#b39aff',PROCESSING:'#7bb8ff',SPEAKING:'#ffca69',OFFLINE:'#f57882'}[hudMode] || '#8fa6c4'; }
     function updateAudioSignal() { if (!audioSignal || !audioSignalText) return; const level = Math.round(inputLevel * 100); const rms = Math.round(Math.min(1, inputRms * 5) * 100); const muted = microphoneMuted || !recording; const captured = !muted && inputRms >= 0.008; audioSignal.classList.toggle('captured', captured); audioSignal.classList.toggle('waiting', !muted && !captured); audioSignal.classList.toggle('muted', muted); audioSignalText.textContent = microphoneMuted ? 'MIC MUTED · no capture' : !recording ? 'MIC OFF · no capture' : `MIC ${level}% · RMS ${rms}% · ${captured ? 'signal captured' : 'waiting'}`; }
     function updateInputLevel(value, rms) { inputLevel = Math.max(inputLevel, Math.max(0, Math.min(1, Number(value) || 0))); if (rms != null) inputRms = Math.max(inputRms, Math.max(0, Math.min(1, Number(rms) || 0))); }
+    function setVadSensitivity(value, persist) { let normalized = Number(value); if (normalized > 1) normalized /= 100; vadSensitivity = Math.max(0, Math.min(1, Number.isFinite(normalized) ? normalized : 0.5)); if (vadSlider) vadSlider.value = String(Math.round(vadSensitivity * 100)); if (vadSensitivityValue) vadSensitivityValue.textContent = Math.round(vadSensitivity * 100) + '%'; if (persist) { try { localStorage.setItem('du-me-4-vad-sensitivity', String(vadSensitivity)); } catch (_) {} } }
+    async function syncVadSensitivity() { try { const response = await fetch('/api/vad', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sensitivity:vadSensitivity})}); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'VAD setting unavailable'); } catch (error) { console.warn('VAD setting sync failed', error); } }
+    async function loadVadSensitivity() { let saved = null; try { const value = localStorage.getItem('du-me-4-vad-sensitivity'); if (value !== null) saved = Number(value); } catch (_) {} if (saved === null || !Number.isFinite(saved)) { try { const response = await fetch('/api/vad', {cache:'no-store'}); const data = await response.json(); if (response.ok && data.ok) saved = Number(data.sensitivity); } catch (_) {} } setVadSensitivity(saved == null ? 0.5 : saved, false); syncVadSensitivity(); }
+    function browserVadThresholds() { const startMultiplier = 5.5 - (3 * vadSensitivity); const endMultiplier = 3.2 - (1.6 * vadSensitivity); const startFloor = 0.016 - (0.008 * vadSensitivity); const endFloor = 0.009 - (0.006 * vadSensitivity); return {start: Math.max(0.025, browserNoiseFloor * startMultiplier + startFloor), end: Math.max(0.014, browserNoiseFloor * endMultiplier + endFloor)}; }
+    vadSlider?.addEventListener('input', () => { setVadSensitivity(Number(vadSlider.value) / 100, true); clearTimeout(vadSyncTimer); vadSyncTimer = setTimeout(syncVadSensitivity, 180); });
     function resizeHud() { const box = canvas.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.max(1, Math.round(box.width*dpr)); canvas.height = Math.max(1, Math.round(box.height*dpr)); ctx.setTransform(dpr,0,0,dpr,0,0); canvas._w = box.width; canvas._h = box.height; }
     function hudFrame(timestamp) {
       const dt = orbLastTime ? Math.min(.10, Math.max(0, timestamp - orbLastTime) / 1000) : .016;
@@ -264,7 +278,7 @@ DUME_INDEX_HTML = r'''<!doctype html>
       const targetHue = hues[hudMode] ?? hues.IDLE;
       orbHue += (targetHue - orbHue) * .08;
       const thinking = hudMode === 'THINKING' || hudMode === 'PROCESSING';
-      const speaking = hudMode === 'SPEAKING';
+      const speaking = assistantSpeaking || hudMode === 'SPEAKING';
       const stateActivity = speaking
         ? .35 + .25 * Math.abs(Math.sin(timestamp / 220))
         : thinking ? .25 + .18 * Math.abs(Math.sin(timestamp / 160)) : .012;
@@ -317,8 +331,8 @@ DUME_INDEX_HTML = r'''<!doctype html>
       if (performance.now() < orbFlashUntil) { const remaining = (orbFlashUntil - performance.now()) / 600; ctx.beginPath(); ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2); ctx.strokeStyle = `rgba(245,120,130,${Math.max(0, remaining) * .9})`; ctx.lineWidth = 5; ctx.stroke(); }
       requestAnimationFrame(hudFrame);
     }
-    function updateHudFromTasks() { const active=[...tasks.values()].filter(t=>['queued','running'].includes(t.status)); if(recording){setHud('LISTENING');return;} if(active.length){setHud(active.some(t=>t.rag)?'PROCESSING':'THINKING'); status.textContent=`${active.length} task${active.length===1?'':'s'} in progress`; return;} if(hudMode==='THINKING'||hudMode==='PROCESSING') setHud('IDLE'); if(!status.textContent.includes('failed')) status.textContent=''; }
-    async function playAudio(data) { if(!data) return; if(currentAudio){currentAudio.pause();currentAudio.src='';} const audio = new Audio(data); currentAudio = audio; audio.preload = 'auto'; audio.addEventListener('ended',()=>{if(currentAudio===audio)currentAudio=null;if(![...tasks.values()].some(t=>['queued','running'].includes(t.status))&&!recording)setHud('IDLE');},{once:true}); try { setHud('SPEAKING'); await audio.play(); } catch(error) { const player=document.createElement('audio'); player.id='speech-fallback'; player.controls=true; player.src=data; player.style.cssText='display:block;width:100%;margin-top:8px;'; document.querySelector('.composer-area').append(player); status.textContent = 'Audio ready — press the play button below the message'; console.warn('audio playback blocked', error); } }
+    function updateHudFromTasks() { const active=[...tasks.values()].filter(t=>['queued','running'].includes(t.status)); if(assistantSpeaking){setHud('SPEAKING');return;} if(recording){setHud('LISTENING');return;} if(active.length){setHud(active.some(t=>t.rag)?'PROCESSING':'THINKING'); status.textContent=`${active.length} task${active.length===1?'':'s'} in progress`; return;} if(hudMode==='THINKING'||hudMode==='PROCESSING') setHud('IDLE'); if(!status.textContent.includes('failed')) status.textContent=''; }
+    async function playAudio(data) { if(!data) return; if(currentAudio){currentAudio.pause();currentAudio.src='';} const audio = new Audio(data); currentAudio = audio; audio.preload = 'auto'; audio.addEventListener('ended',()=>{if(currentAudio===audio)currentAudio=null;assistantSpeaking=false;stopDuplexMonitor();if(![...tasks.values()].some(t=>['queued','running'].includes(t.status))&&!recording)setHud('IDLE');},{once:true}); try { assistantSpeaking=true; setHud('SPEAKING'); await audio.play(); } catch(error) { if(currentAudio===audio){audio.pause();audio.src='';currentAudio=null;} assistantSpeaking=false; stopDuplexMonitor(); setHud(recording?'LISTENING':'IDLE'); status.textContent = 'Voice playback unavailable — browser blocked autoplay'; console.warn('audio playback blocked', error); } }
     async function speakResponse(text) { try { status.textContent = 'Preparing voice…'; const response = await fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}); const data = await response.json(); if(!response.ok || !data.ok) throw new Error(data.error||'TTS request failed'); await playAudio(data.audio_wav); } catch(error) { status.textContent = `Text ready · voice unavailable: ${error.message}`; } }
     function refreshTimingLabels() { tasks.forEach(task => { const card = document.getElementById('activity-' + task.id); const timing = card && card.querySelector('[data-timing]'); if (timing) timing.textContent = timingText(task); }); }
     function upsertTask(task) { if (!task || !task.id) return; const previous = tasks.get(task.id); tasks.set(task.id, task); let card = document.getElementById('activity-' + task.id); if (!card) { card = document.createElement('div'); card.id = 'activity-' + task.id; activity.prepend(card); } const wasOpen = Boolean(card.querySelector('details.activity-log')?.open); const events = task.events || []; const latest = events.slice(-1)[0] || {}; const eventMarkup = events.map(event => '<div class="activity-event"><div class="activity-event-head">' + esc(formatClock(event.at) + ' · ' + (event.status || 'stage').toUpperCase() + ' · ' + (event.title || 'STAGE')) + '</div><div class="activity-event-function">function: ' + esc(activityFunction({events:[event], stage:event.title || ''})) + '</div><div class="activity-event-detail">' + esc(event.detail || 'No detail reported') + '</div></div>').join(''); card.className = 'activity-card ' + task.status; const badge = task.lane === 'background' ? 'BACKGROUND' : 'FOREGROUND'; card.innerHTML = '<div class="activity-head"><span class="activity-dot"></span><span class="activity-title">' + esc(latest.title || task.stage || 'DU-ME 4 WORK') + '</span><span class="activity-badge">' + badge + '</span></div><div class="activity-detail">' + esc(latest.detail || 'Waiting') + '</div><div class="activity-timing" data-timing>' + timingText(task) + '</div><div class="activity-prompt">' + esc(task.prompt) + '</div><details class="activity-log"' + (wasOpen ? ' open' : '') + '><summary>Thinking / tool activity · ' + events.length + ' updates</summary><div class="activity-events">' + eventMarkup + '</div></details>'; const empty = document.getElementById('activity-empty'); if (empty) empty.style.display = 'none'; if (task.status === 'completed' && !renderedResponses.has(task.id)) { renderedResponses.add(task.id); if (task.response) { addMessage('assistant', task.response, task.id, task.market && task.market.source_url, task.created_at, task.elapsed_ms, task.sources); speakResponse(task.response); } } if (task.status === 'failed' && !renderedResponses.has(task.id)) { renderedResponses.add(task.id); addError(task.error || 'Task failed'); status.textContent = 'Task failed'; } updateHudFromTasks(); }
@@ -380,7 +394,7 @@ DUME_INDEX_HTML = r'''<!doctype html>
     async function startRecording(){stream=await navigator.mediaDevices.getUserMedia({audio:true});audioContext=new AudioContext({sampleRate:16000});source=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);audioChunks=[];processor.onaudioprocess=event=>audioChunks.push(floatToPcm(event.inputBuffer.getChannelData(0)));source.connect(processor);processor.connect(audioContext.destination);recording=true;setMicrophoneControl(false);record.classList.add('recording');setHud('LISTENING');status.textContent='Listening…';}
     async function stopRecording(){const sampleRate=audioContext.sampleRate;processor.disconnect();source.disconnect();stream.getTracks().forEach(track=>track.stop());await audioContext.close();const length=audioChunks.reduce((sum,chunk)=>sum+chunk.length,0);const pcm=new Int16Array(length);let offset=0;for(const chunk of audioChunks){pcm.set(chunk,offset);offset+=chunk.length;}recording=false;setMicrophoneControl(true);record.classList.remove('recording');setHud('PROCESSING');status.textContent='Transcribing…';try{const response=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Sample-Rate':String(sampleRate)},body:pcm.buffer});const data=await response.json();if(!data.ok)throw new Error(data.error||'Voice request failed');if(data.transcript)addMessage('user',data.transcript);if(data.response){addMessage('assistant',data.response);await playAudio(data.audio_wav);}status.textContent=data.transcript?'':'No speech detected';setTimeout(()=>{if(![...tasks.values()].some(t=>['queued','running'].includes(t.status)))setHud('IDLE');},2200);}catch(error){addError(error.message);status.textContent='Voice request failed';setHud('OFFLINE');}}
     async function refreshAudioDevices(){if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices)return;try{const devices=await navigator.mediaDevices.enumerateDevices();const currentMic=micSelect.value;const currentSpeaker=speakerSelect.value;micSelect.innerHTML='<option value="">Default microphone</option>';speakerSelect.innerHTML='<option value="">Default speaker</option>';let micNumber=1;let speakerNumber=1;devices.forEach(device=>{if(device.kind==='audioinput'){const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||('Microphone '+micNumber++);micSelect.append(option);}if(device.kind==='audiooutput'){const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||('Speaker '+speakerNumber++);speakerSelect.append(option);}});if([...micSelect.options].some(option=>option.value===currentMic))micSelect.value=currentMic;if([...speakerSelect.options].some(option=>option.value===currentSpeaker))speakerSelect.value=currentSpeaker;}catch(error){console.warn('audio device enumeration failed',error);}}
-    async function playAudio(data){if(!data)return;if(currentAudio){currentAudio.pause();currentAudio.src='';}const audio=new Audio(data);currentAudio=audio;audio.preload='auto';if(speakerSelect.value&&typeof audio.setSinkId==='function'){try{await audio.setSinkId(speakerSelect.value);}catch(error){console.warn('speaker selection failed',error);}}audio.addEventListener('ended',()=>{if(currentAudio===audio)currentAudio=null;if(![...tasks.values()].some(t=>['queued','running'].includes(t.status))&&!recording)setHud('IDLE');},{once:true});try{setHud('SPEAKING');await audio.play();}catch(error){const player=document.createElement('audio');player.id='speech-fallback';player.controls=true;player.src=data;player.style.cssText='display:block;width:100%;margin-top:8px;';document.querySelector('.composer-area').append(player);status.textContent='Audio ready — press the play button below the message';console.warn('audio playback blocked',error);}}
+    async function playAudio(data){if(!data)return;if(currentAudio){currentAudio.pause();currentAudio.src='';}const audio=new Audio(data);currentAudio=audio;audio.preload='auto';if(speakerSelect.value&&typeof audio.setSinkId==='function'){try{await audio.setSinkId(speakerSelect.value);}catch(error){console.warn('speaker selection failed',error);}}audio.addEventListener('ended',()=>{if(currentAudio===audio)currentAudio=null;assistantSpeaking=false;stopDuplexMonitor();if(![...tasks.values()].some(t=>['queued','running'].includes(t.status))&&!recording)setHud('IDLE');},{once:true});try{assistantSpeaking=true;setHud('SPEAKING');await audio.play();}catch(error){if(currentAudio===audio){audio.pause();audio.src='';currentAudio=null;}assistantSpeaking=false;stopDuplexMonitor();setHud(recording?'LISTENING':'IDLE');status.textContent='Voice playback unavailable — browser blocked autoplay';console.warn('audio playback blocked',error);}}
     async function startRecording(){const constraints=micSelect.value?{audio:{deviceId:{exact:micSelect.value}}}:{audio:true};stream=await navigator.mediaDevices.getUserMedia(constraints);await refreshAudioDevices();audioContext=new AudioContext({sampleRate:16000});source=audioContext.createMediaStreamSource(stream);processor=audioContext.createScriptProcessor(4096,1,1);audioChunks=[];processor.onaudioprocess=event=>audioChunks.push(floatToPcm(event.inputBuffer.getChannelData(0)));source.connect(processor);processor.connect(audioContext.destination);recording=true;setMicrophoneControl(false);record.classList.add('recording');setHud('LISTENING');status.textContent='Listening…';}
     async function stopRecording(){const sampleRate=audioContext.sampleRate;processor.disconnect();source.disconnect();stream.getTracks().forEach(track=>track.stop());await audioContext.close();const length=audioChunks.reduce((sum,chunk)=>sum+chunk.length,0);const pcm=new Int16Array(length);let offset=0;for(const chunk of audioChunks){pcm.set(chunk,offset);offset+=chunk.length;}recording=false;setMicrophoneControl(true);record.classList.remove('recording');setHud('PROCESSING');status.textContent='Transcribing…';const submittedAt=new Date().toISOString();try{const response=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Sample-Rate':String(sampleRate)},body:pcm.buffer});const data=await response.json();if(!data.ok)throw new Error(data.error||'Voice request failed');if(data.transcript)addMessage('user',data.transcript,null,null,submittedAt);if(data.response){addMessage('assistant',data.response,null,null,submittedAt);await playAudio(data.audio_wav);}status.textContent=data.transcript?'':'No speech detected';setTimeout(()=>{if(![...tasks.values()].some(t=>['queued','running'].includes(t.status)))setHud('IDLE');},2200);}catch(error){addError(error.message);status.textContent='Voice request failed';setHud('OFFLINE');}}
     micSelect.addEventListener('change',async()=>{try{try{localStorage.setItem('du-me-4-mic',micSelect.value);}catch(_){} if(recording)await stopRecording(); await startRecording();}catch(error){recording=false;setMicrophoneControl(true);record.classList.remove('recording');status.textContent=error.message;setHud('OFFLINE');}});speakerSelect.addEventListener('change',()=>{status.textContent='Speaker selected: '+(speakerSelect.options[speakerSelect.selectedIndex]?.textContent||'default');});if(navigator.mediaDevices){navigator.mediaDevices.addEventListener?.('devicechange',refreshAudioDevices);}record.addEventListener('click',async()=>{try{if(recording)await stopRecording();else await startRecording();}catch(error){recording=false;setMicrophoneControl(true);record.classList.remove('recording');status.textContent=error.message;setHud('OFFLINE');}});
@@ -522,12 +536,23 @@ DUME_INDEX_HTML = r'''<!doctype html>
         status.textContent = 'Voice playback active · barge-in monitor unavailable';
       }
     }
+    function dataUrlBytes(data) { const comma = String(data).indexOf(','); const encoded = comma >= 0 ? String(data).slice(comma + 1) : String(data); const binary = atob(encoded); const bytes = new Uint8Array(binary.length); for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i); return bytes; }
     async function playAudio(data) {
-      if (!data) return; stopPlayback(); assistantSpeaking = true; const audio = new Audio(data); currentAudio = audio; audio.preload = 'auto';
+      if (!data) return; stopPlayback();
+      if (String(speakerSelect.value || '').startsWith('pi-output:')) {
+        try {
+          const response = await fetch('/api/pi-audio/play', {method:'POST', headers:{'Content-Type':'audio/wav', 'X-Audio-Device':String(speakerSelect.value).slice(10)}, body:dataUrlBytes(data)});
+          const result = await response.json(); if (!response.ok || !result.ok) throw new Error(result.error || 'Pi speaker playback failed');
+          assistantSpeaking = true; setHud('SPEAKING'); const duration = Math.max(0.25, Number(result.duration_s || 0));
+          window.setTimeout(() => { assistantSpeaking = false; stopDuplexMonitor(); if (![...tasks.values()].some(t => ['queued','running'].includes(t.status)) && !recording) setHud('IDLE'); }, duration * 1000 + 100);
+        } catch (error) { status.textContent = 'Pi speaker unavailable · ' + error.message; }
+        return;
+      }
+      assistantSpeaking = true; const audio = new Audio(data); currentAudio = audio; audio.preload = 'auto';
       if (speakerSelect.value && typeof audio.setSinkId === 'function') { try { await audio.setSinkId(speakerSelect.value); } catch (_) {} }
       audio.addEventListener('ended', () => { if (currentAudio === audio) currentAudio = null; assistantSpeaking = false; stopDuplexMonitor(); if (![...tasks.values()].some(t => ['queued','running'].includes(t.status)) && !recording) setHud('IDLE'); }, {once:true});
       try { setHud('SPEAKING'); await audio.play(); await startDuplexMonitor(); }
-      catch (_) { const player = document.createElement('audio'); player.id = 'speech-fallback'; player.controls = true; player.src = data; currentAudio = player; player.style.cssText = 'display:block;width:100%;margin-top:8px;'; player.addEventListener('ended',()=>{assistantSpeaking=false;stopDuplexMonitor();},{once:true}); document.querySelector('.composer-area').append(player); await startDuplexMonitor(); status.textContent = 'Audio ready · speak to interrupt or press play'; }
+      catch (_) { if (currentAudio === audio) { audio.pause(); audio.src = ''; currentAudio = null; } assistantSpeaking = false; stopDuplexMonitor(); setHud(recording ? 'LISTENING' : 'IDLE'); status.textContent = 'Voice playback unavailable · browser blocked autoplay'; }
     }
     async function startRecording() {
       stopPlayback(); const audio = micSelect.value ? {deviceId:{exact:micSelect.value}, echoCancellation:true, noiseSuppression:true, autoGainControl:true} : {echoCancellation:true, noiseSuppression:true, autoGainControl:true};
@@ -541,32 +566,45 @@ DUME_INDEX_HTML = r'''<!doctype html>
     let piMicActive = false; let piMicPolling = false; let lastVoiceError = ''; let lastVoiceErrorAt = 0;
     let browserSpeechStarted = false; let browserSilenceMs = 0; let browserNoiseFloor = 0.006;
     let browserPreRoll = []; let browserTurnQueue = []; let browserTurnBusy = false; let browserTurnAbort = null; let browserVoiceGeneration = 0;
-    const browserVadSilenceMs = 720; const browserVadMinSpeechMs = 220;
+    let browserPartialBusy = false; let browserPartialAbort = null; let browserPartialLastMs = 0; let browserSpeechTurnId = 0; let browserLatestPartialTranscript = '';
+    const browserVadSilenceMs = 3000; const browserVadMinSpeechMs = 220; const browserPartialIntervalMs = 2000; const browserPartialWindowMs = 7000; const browserVoiceRequestTimeoutMs = 45000;
     function piMicSelected() { return String(micSelect.value || '').startsWith('pi:'); }
     function browserMicId() { const value = String(micSelect.value || ''); return value.startsWith('browser:') ? value.slice(8) : ''; }
     function cancelBrowserTurns() {
       browserVoiceGeneration += 1;
       browserTurnQueue = [];
       if (browserTurnAbort) browserTurnAbort.abort();
+      if (browserPartialAbort) browserPartialAbort.abort();
       resetBrowserVad();
+    }
+    function selectableAudioLabel(label, direction) {
+      const value = String(label || '').toLowerCase();
+      if (!value) return true;
+      const virtual = ['virtual', 'stereo mix', 'noise-cancelling', 'noise cancelling', 'intelligo vac', 'fxsound', 'sound mapper', 'capture driver', 'communications', 'default -'];
+      if (virtual.some(marker => value.includes(marker))) return false;
+      if (direction === 'input') return !value.includes('speaker') && !value.includes('output');
+      return !['microphone', 'mic', 'input', 'stereo mix'].some(marker => value.includes(marker));
     }
     async function refreshAudioDevices() {
       const currentMic = micSelect.value; const currentSpeaker = speakerSelect.value;
-      micSelect.innerHTML = '<option value="browser">Laptop microphone (browser)</option>';
-      speakerSelect.innerHTML = '<option value="">Default speaker</option>';
+      micSelect.innerHTML = '<option value="browser">Laptop default microphone</option>';
+      speakerSelect.innerHTML = '<option value="">Laptop default speaker</option>';
       if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
         try {
           const devices = await navigator.mediaDevices.enumerateDevices(); let micNumber = 1; let speakerNumber = 1;
           devices.forEach(device => {
-            if (device.kind === 'audioinput' && device.deviceId) { const option = document.createElement('option'); option.value = 'browser:' + device.deviceId; option.textContent = device.label || ('Laptop microphone ' + micNumber++); micSelect.append(option); }
-            if (device.kind === 'audiooutput' && device.deviceId) { const option = document.createElement('option'); option.value = device.deviceId; option.textContent = device.label || ('Speaker ' + speakerNumber++); speakerSelect.append(option); }
+            if (device.kind === 'audioinput' && device.deviceId && selectableAudioLabel(device.label, 'input')) { const option = document.createElement('option'); option.value = 'browser:' + device.deviceId; option.textContent = device.label || ('Laptop microphone ' + micNumber++); micSelect.append(option); }
+            if (device.kind === 'audiooutput' && device.deviceId && selectableAudioLabel(device.label, 'output')) { const option = document.createElement('option'); option.value = device.deviceId; option.textContent = device.label || ('Laptop speaker ' + speakerNumber++); speakerSelect.append(option); }
           });
         } catch (error) { console.warn('laptop audio device enumeration failed', error); }
       }
       try {
-        const response = await fetch('/api/pi-mic/devices'); const data = await response.json();
-        if (data.ok) (data.devices || []).forEach(device => { const option = document.createElement('option'); option.value = 'pi:' + String(device.id); option.textContent = 'Pi · ' + String(device.name) + (device.default ? ' (default)' : ''); option.dataset.piDevice = '1'; micSelect.append(option); });
-      } catch (error) { console.warn('Pi microphone enumeration failed', error); }
+        const response = await fetch('/api/pi-audio/devices'); const data = await response.json();
+        if (data.ok) {
+          (data.devices?.inputs || []).forEach(device => { const option = document.createElement('option'); option.value = 'pi:' + String(device.id); option.textContent = 'Pi microphone · ' + String(device.name) + (device.default ? ' (default)' : ''); option.dataset.piDevice = '1'; micSelect.append(option); });
+          (data.devices?.outputs || []).forEach(device => { const option = document.createElement('option'); option.value = 'pi-output:' + String(device.id); option.textContent = 'Pi speaker · ' + String(device.name) + (device.default ? ' (default)' : ''); option.dataset.piDevice = '1'; speakerSelect.append(option); });
+        }
+      } catch (error) { console.warn('Pi audio device enumeration failed', error); }
       const savedMic = (() => { try { return localStorage.getItem('du-me-4-mic') || ''; } catch (_) { return ''; } })();
       if (!audioSourceInitialized) {
         const preferred = savedMic && [...micSelect.options].some(option => option.value === savedMic) ? savedMic : 'browser';
@@ -575,6 +613,29 @@ DUME_INDEX_HTML = r'''<!doctype html>
       else if ([...micSelect.options].some(option => option.value === currentMic)) micSelect.value = currentMic;
       else if ([...micSelect.options].some(option => option.value === 'browser')) micSelect.value = 'browser';
       if ([...speakerSelect.options].some(option => option.value === currentSpeaker)) speakerSelect.value = currentSpeaker;
+    }
+    async function connectPiAudio() {
+      connectPiAudioButton.disabled = true;
+      audioRouteStatus.textContent = 'Connecting Pi microphone and speaker…';
+      try {
+        await refreshAudioDevices();
+        const piMicOptions = [...micSelect.options].filter(option => option.value.startsWith('pi:'));
+        const piSpeakerOptions = [...speakerSelect.options].filter(option => option.value.startsWith('pi-output:'));
+        const fifine = piMicOptions.find(option => option.textContent.toLowerCase().includes('fifine'));
+        const mic = fifine || piMicOptions[0];
+        const speaker = piSpeakerOptions[0];
+        if (!mic || !speaker) throw new Error('Pi microphone or speaker is not available');
+        micSelect.value = mic.value;
+        speakerSelect.value = speaker.value;
+        try { localStorage.setItem('du-me-4-mic', mic.value); } catch (_) {}
+        if (recording && !piMicActive) await stopRecording();
+        if (!piMicActive) await startPiMicrophone();
+        audioRouteStatus.textContent = 'Pi audio connected · ' + mic.textContent + ' → ' + speaker.textContent;
+        status.textContent = 'Pi audio connected; DU-ME 4 will speak through the Pi speaker.';
+      } catch (error) {
+        audioRouteStatus.textContent = 'Pi audio unavailable · ' + error.message;
+        status.textContent = 'Pi audio connection failed';
+      } finally { connectPiAudioButton.disabled = false; }
     }
     function microphoneIcon(muted) {
       const slash = muted ? '<path d="M4 4l16 16"></path>' : '';
@@ -594,20 +655,22 @@ DUME_INDEX_HTML = r'''<!doctype html>
       stopPlayback(); const selected = String(micSelect.value || ''); const device = selected === 'pi:default' ? null : selected.slice(3);
       const response = await fetch('/api/pi-mic/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device})});
       const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Pi microphone could not start');
-      piMicActive = true; recording = true; setMicrophoneControl(false); record.classList.add('recording'); setHud('LISTENING'); status.textContent = 'Listening on Pi microphone…';
+      setLiveTranscript(''); piMicActive = true; recording = true; setMicrophoneControl(false); record.classList.add('recording'); setHud('LISTENING'); status.textContent = 'Listening on Pi microphone…';
     }
-    function resetBrowserVad() { browserSpeechStarted = false; browserSilenceMs = 0; browserNoiseFloor = 0.006; browserPreRoll = []; audioChunks = []; }
+    function setLiveTranscript(text) { if (!liveTranscript) return; const value = String(text || '').trim(); liveTranscript.hidden = !value; liveTranscript.textContent = value ? 'Live transcript · ' + value : ''; }
+    function resetBrowserVad(clearPartial) { browserSpeechTurnId += 1; browserSpeechStarted = false; browserSilenceMs = 0; browserNoiseFloor = 0.006; browserPreRoll = []; audioChunks = []; browserPartialLastMs = 0; if (clearPartial !== false) { browserLatestPartialTranscript = ''; setLiveTranscript(''); } }
     function pcmRms(input) { if (!input || !input.length) return 0; let sum = 0; for (let i = 0; i < input.length; i++) sum += input[i] * input[i]; return Math.sqrt(sum / input.length); }
     function pcmDurationMs(chunks, sampleRate) { return chunks.reduce((sum, chunk) => sum + chunk.length, 0) * 1000 / Math.max(1, sampleRate); }
-    function queueBrowserTurn(chunks, sampleRate) {
+    function pcmChunksToInt16(chunks) { const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0); const pcm = new Int16Array(length); let offset = 0; for (const chunk of chunks) { pcm.set(chunk, offset); offset += chunk.length; } return pcm; }
+    function pcmTail(chunks, sampleRate, windowMs) { const maxSamples = Math.max(1, Math.round(sampleRate * windowMs / 1000)); const selected = []; let remaining = maxSamples; for (let index = chunks.length - 1; index >= 0 && remaining > 0; index -= 1) { const chunk = chunks[index]; if (chunk.length <= remaining) { selected.unshift(chunk); remaining -= chunk.length; } else { selected.unshift(chunk.slice(chunk.length - remaining)); remaining = 0; } } return selected; }
+    function queueBrowserTurn(chunks, sampleRate, partialTranscript) {
       if (!chunks || !chunks.length || pcmDurationMs(chunks, sampleRate) < browserVadMinSpeechMs) return;
-      const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0); const pcm = new Int16Array(length); let offset = 0;
-      for (const chunk of chunks) { pcm.set(chunk, offset); offset += chunk.length; }
+      const pcm = pcmChunksToInt16(chunks);
       let peak = 0; let sum = 0;
       for (let i = 0; i < pcm.length; i++) { const value = Math.abs(pcm[i]); peak = Math.max(peak, value); sum += pcm[i] * pcm[i]; }
       const rms = pcm.length ? Math.sqrt(sum / pcm.length) : 0;
       if (peak < 160 && rms < 45) { status.textContent = 'No usable microphone signal · check the selected microphone'; return; }
-      browserTurnQueue.push({pcm, sampleRate, submittedAt:new Date().toISOString(), generation:browserVoiceGeneration}); processBrowserTurnQueue();
+      browserTurnQueue.push({pcm, sampleRate, partialTranscript:String(partialTranscript || '').trim(), submittedAt:new Date().toISOString(), generation:browserVoiceGeneration}); processBrowserTurnQueue();
     }
     async function processBrowserTurnQueue() {
       if (browserTurnBusy) return; browserTurnBusy = true;
@@ -615,37 +678,68 @@ DUME_INDEX_HTML = r'''<!doctype html>
         while (browserTurnQueue.length) {
           const turn = browserTurnQueue.shift();
           if (!turn || turn.generation !== browserVoiceGeneration) continue;
-          status.textContent = 'Transcribing live turn…';
+          status.textContent = 'Transcribing voice turn…';
           const controller = new AbortController(); browserTurnAbort = controller;
+          let timedOut = false; const timeoutId = window.setTimeout(() => { timedOut = true; controller.abort(); }, browserVoiceRequestTimeoutMs);
           try {
-            const response = await fetch('/api/voice', {method:'POST', headers:{'Content-Type':'application/octet-stream','X-Sample-Rate':String(turn.sampleRate)}, body:turn.pcm.buffer, signal:controller.signal});
+            const response = await fetch('/api/voice/transcribe', {method:'POST', headers:{'Content-Type':'application/octet-stream','X-Sample-Rate':String(turn.sampleRate)}, body:turn.pcm.buffer, signal:controller.signal});
             const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Voice request failed');
             // Mute/pause can race the final network response. The server may
             // finish work that was already in flight, but a stale turn must
             // never become a new chat message or start delayed TTS playback.
             if (turn.generation !== browserVoiceGeneration) continue;
-            if (data.transcript) addMessage('user', data.transcript, null, null, turn.submittedAt);
-            if (data.response) { addMessage('assistant', data.response, null, null, turn.submittedAt); await playAudio(data.audio_wav); }
+            if (data.transcript) { setLiveTranscript(''); await sendText(data.transcript); }
             if (data.voice_diagnostic?.reason === 'near_silence') status.textContent = 'No usable microphone signal · check the selected microphone';
             else if (!data.transcript) status.textContent = 'No speech detected';
-          } catch (error) { if (error.name !== 'AbortError' && turn.generation === browserVoiceGeneration) { addError(error.message); status.textContent = 'Voice request failed'; } }
-          finally { if (browserTurnAbort === controller) browserTurnAbort = null; }
+          } catch (error) {
+            if (turn.generation === browserVoiceGeneration) {
+              if (timedOut && turn.partialTranscript) {
+                setLiveTranscript('');
+                await sendText(turn.partialTranscript);
+                status.textContent = 'Voice transcription timed out · submitted latest partial transcript';
+              } else {
+                const message = timedOut ? `Voice transcription timed out after ${Math.round(browserVoiceRequestTimeoutMs / 1000)}s` : error.message;
+                if (error.name !== 'AbortError' || timedOut) addError(message);
+                status.textContent = message;
+              }
+            }
+          }
+          finally { window.clearTimeout(timeoutId); if (browserTurnAbort === controller) browserTurnAbort = null; }
         }
       } finally { browserTurnBusy = false; if (recording && !piMicActive) { setHud('LISTENING'); status.textContent = 'Live listening…'; } }
+    }
+    async function requestBrowserPartialTranscript(sampleRate) {
+      if (!browserSpeechStarted || browserPartialBusy) return;
+      const speechDurationMs = pcmDurationMs(audioChunks, sampleRate);
+      if (speechDurationMs - browserPartialLastMs < browserPartialIntervalMs) return;
+      const pcm = pcmChunksToInt16(pcmTail(audioChunks, sampleRate, browserPartialWindowMs));
+      if (!pcm.length) return;
+      browserPartialLastMs = speechDurationMs; browserPartialBusy = true;
+      const generation = browserVoiceGeneration; const turnId = browserSpeechTurnId; const controller = new AbortController(); browserPartialAbort = controller;
+      try {
+        const response = await fetch('/api/voice/partial', {method:'POST', headers:{'Content-Type':'application/octet-stream','X-Sample-Rate':String(sampleRate)}, body:pcm.buffer, signal:controller.signal});
+        const data = await response.json();
+        if (response.ok && data.ok && data.transcript && generation === browserVoiceGeneration && turnId === browserSpeechTurnId && browserSpeechStarted) { browserLatestPartialTranscript = String(data.transcript).trim(); setLiveTranscript(browserLatestPartialTranscript); }
+      } catch (_) {
+        // Partial ASR is advisory. Final VAD-bounded transcription remains authoritative.
+      } finally { browserPartialBusy = false; if (browserPartialAbort === controller) browserPartialAbort = null; }
     }
     function processBrowserAudio(input) {
       const chunk = floatToPcm(input); const sampleRate = audioContext ? audioContext.sampleRate : 16000; const durationMs = chunk.length * 1000 / Math.max(1, sampleRate); const rms = pcmRms(input); updateInputLevel(Math.min(1, rms * 5), rms);
       if (assistantSpeaking) return;
-      const startThreshold = Math.max(0.025, browserNoiseFloor * 4 + 0.012); const endThreshold = Math.max(0.014, browserNoiseFloor * 2.4 + 0.006);
+      const vadThresholds = browserVadThresholds(); const startThreshold = vadThresholds.start; const endThreshold = vadThresholds.end;
       if (!browserSpeechStarted) {
         browserNoiseFloor = browserNoiseFloor * 0.96 + rms * 0.04;
         browserPreRoll.push(chunk); if (browserPreRoll.length > 3) browserPreRoll.shift();
-        if (rms >= startThreshold) { browserSpeechStarted = true; browserSilenceMs = 0; audioChunks = browserPreRoll.slice(); browserPreRoll = []; status.textContent = 'Speech detected…'; }
+        if (rms >= startThreshold) { setLiveTranscript(''); browserLatestPartialTranscript = ''; browserSpeechStarted = true; browserSilenceMs = 0; audioChunks = browserPreRoll.slice(); browserPreRoll = []; status.textContent = 'Speech detected…'; }
         return;
       }
       audioChunks.push(chunk);
       if (rms < endThreshold) browserSilenceMs += durationMs; else { browserSilenceMs = 0; browserNoiseFloor = browserNoiseFloor * 0.995 + rms * 0.005; }
-      if (browserSilenceMs >= browserVadSilenceMs) { const turn = audioChunks.slice(); resetBrowserVad(); queueBrowserTurn(turn, sampleRate); }
+      const speechDurationMs = pcmDurationMs(audioChunks, sampleRate);
+      if (browserSpeechStarted) status.textContent = `Speech detected… ${Math.round(speechDurationMs / 1000)}s`;
+      requestBrowserPartialTranscript(sampleRate);
+      if (browserSilenceMs >= browserVadSilenceMs) { const turn = audioChunks.slice(); const partialTranscript = browserLatestPartialTranscript; resetBrowserVad(false); queueBrowserTurn(turn, sampleRate, partialTranscript); }
     }
     async function stopPiMicrophone() {
       const response = await fetch('/api/pi-mic/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}); const data = await response.json();
@@ -657,9 +751,10 @@ DUME_INDEX_HTML = r'''<!doctype html>
       if (piMicPolling) return; piMicPolling = true;
       try {
         const response = await fetch('/api/pi-mic/result'); const data = await response.json();
-        if (data.result) { const result = data.result; if (result.error) { if (result.error !== lastVoiceError) { addError(result.error); lastVoiceError = result.error; lastVoiceErrorAt = Date.now(); } status.textContent = 'Voice transcription failed — still listening'; } if (result.transcript) { lastVoiceError = ''; lastVoiceErrorAt = 0; addMessage('user', result.transcript, null, null, new Date().toISOString()); } if (result.response) { addMessage('assistant', result.response, null, null, new Date().toISOString()); await playAudio(result.audio_wav); } }
+        if (data.result) { const result = data.result; if (result.error) { if (result.error !== lastVoiceError) { addError(result.error); lastVoiceError = result.error; lastVoiceErrorAt = Date.now(); } status.textContent = 'Voice transcription failed — still listening'; } if (result.transcript) { setLiveTranscript(''); lastVoiceError = ''; lastVoiceErrorAt = 0; addMessage('user', result.transcript, null, null, new Date().toISOString()); } if (result.response) { addMessage('assistant', result.response, null, null, new Date().toISOString()); await playAudio(result.audio_wav); } }
         const stateResponse = await fetch('/api/pi-mic/state'); const stateData = await stateResponse.json();
         const state = stateData.state || {}; const rms = Number(state.last_rms || 0); const peak = Number(state.last_peak || 0); updateInputLevel(Math.max(Math.min(1, Math.max(0, rms - 80) / 2400), Math.min(1, peak / 12000)), rms / 32768);
+        if (piMicActive && state.partial_transcript) setLiveTranscript(state.partial_transcript); else if (!piMicActive && !state.vad_active) setLiveTranscript('');
         if (currentAudio && state.vad_active) stopPlayback('Playback interrupted by microphone activity');
         if (state.error) { status.textContent = 'Pi microphone error: ' + state.error; setHud('OFFLINE'); }
         else if (state.turn_error) { status.textContent = 'Voice turn error: ' + state.turn_error + (piMicActive ? ' · still listening' : ''); setHud(piMicActive ? 'LISTENING' : 'OFFLINE'); }
@@ -682,7 +777,10 @@ DUME_INDEX_HTML = r'''<!doctype html>
       processor.disconnect(); source.disconnect(); stream.getTracks().forEach(track => track.stop()); await audioContext.close(); recording = false; setMicrophoneControl(true); record.classList.remove('recording'); setHud('IDLE'); status.textContent = 'Microphone muted · pending voice turns canceled';
     }
 
-    resizeHud();window.addEventListener('resize',resizeHud);setHud('IDLE');requestAnimationFrame(hudFrame);healthCheck();refreshLayers();refreshTasks();refreshAudioDevices().then(()=>{if(!recording&&!piMicActive)startRecording().catch(error=>{status.textContent='Auto-listening unavailable: '+error.message;setHud('OFFLINE');});});setInterval(()=>{refreshTasks();refreshTimingLabels();if(piMicActive)pollPiMicResult();},450);
+    async function refreshPermissions() { try { const response = await fetch('/api/permissions', {cache:'no-store'}); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Permission settings unavailable'); permissionSelect.innerHTML = ''; (data.choices || []).forEach(choice => { const option = document.createElement('option'); option.value = String(choice.value); option.textContent = String(choice.label); option.title = String(choice.description || ''); permissionSelect.append(option); }); permissionSelect.value = String(data.current || 'full_access'); } catch (error) { permissionSelect.innerHTML = '<option value="full_access">Full permission</option>'; permissionSelect.value = 'full_access'; console.warn('permission settings unavailable', error); } }
+    async function changePermission() { permissionSelect.disabled = true; try { const response = await fetch('/api/permissions', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:permissionSelect.value})}); const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Permission update failed'); permissionSelect.value = String(data.current || permissionSelect.value); status.textContent = 'Permission level applied · ' + String(data.choices?.find(choice => choice.value === data.current)?.label || data.current); } catch (error) { status.textContent = 'Permission update failed · ' + error.message; await refreshPermissions(); } finally { permissionSelect.disabled = false; } }
+    connectPiAudioButton.addEventListener('click', connectPiAudio); permissionSelect.addEventListener('change', changePermission);
+    resizeHud();window.addEventListener('resize',resizeHud);setVadSensitivity(0.5, false);loadVadSensitivity();setHud('IDLE');requestAnimationFrame(hudFrame);healthCheck();refreshPermissions();refreshLayers();refreshTasks();refreshAudioDevices().then(()=>{if(!recording&&!piMicActive)startRecording().catch(error=>{status.textContent='Auto-listening unavailable: '+error.message;setHud('OFFLINE');});});setInterval(()=>{refreshTasks();refreshTimingLabels();if(piMicActive)pollPiMicResult();},450);
   </script>
 </body>
 </html>'''

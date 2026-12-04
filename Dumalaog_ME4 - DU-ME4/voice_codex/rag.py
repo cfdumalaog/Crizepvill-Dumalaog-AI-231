@@ -6,6 +6,45 @@ from pathlib import Path
 
 
 _TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_/-]{2,}")
+_STOPWORDS = {
+    "what",
+    "which",
+    "who",
+    "where",
+    "when",
+    "why",
+    "how",
+    "are",
+    "the",
+    "for",
+    "and",
+    "with",
+    "from",
+    "this",
+    "that",
+    "does",
+    "did",
+    "have",
+    "has",
+    "was",
+    "were",
+    "is",
+    "in",
+    "of",
+    "to",
+    "on",
+    "a",
+    "an",
+    "or",
+    "it",
+    "its",
+    "stated",
+    "listed",
+    "supplied",
+    "source",
+    "document",
+    "workbook",
+}
 _ALLOWED_SUFFIXES = {
     ".md",
     ".mdx",
@@ -39,6 +78,10 @@ _SKIP_DIRS = {
     "tools",
     "patches",
     ".github",
+    # Private app-server state contains prior conversations, tool transcripts,
+    # and plugin metadata. It is not user reference material and must never
+    # become retrieval context for a new RAG turn.
+    "runtime",
 }
 _SENSITIVE_NAMES = {
     ".env",
@@ -47,6 +90,14 @@ _SENSITIVE_NAMES = {
     "api_keys.json",
     "credentials.json",
 }
+
+
+def _is_reference_corpus_query(query: str) -> bool:
+    normalized = query.lower()
+    return bool(
+        re.search(r"\bme4zip\b|\bzip\s+(?:file|folder)\b", normalized)
+        or re.search(r"\b(?:all|every)\s+(?:the\s+)?(?:documents?|files?|sources?)\b", normalized)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,12 +118,22 @@ class WorkspaceRetriever:
         self.chunk_lines = chunk_lines
 
     def retrieve(self, query: str, *, limit: int = 6) -> list[RetrievedChunk]:
-        terms = {token.lower() for token in _TOKEN_RE.findall(query)}
+        raw_terms = [token.lower() for token in _TOKEN_RE.findall(query)]
+        terms = {token for token in raw_terms if token not in _STOPWORDS}
+        phrase_terms = [token for token in raw_terms if token not in _STOPWORDS]
         if not terms or not self.root.exists():
             return []
 
         ranked: list[RetrievedChunk] = []
+        corpus_query = _is_reference_corpus_query(query)
+        index_root = (self.root / "data" / "extracted" / "index").resolve()
+        manifest_path = (self.root / "data" / "extracted" / "manifest.json").resolve()
+        use_corpus_index = index_root.is_dir()
         for path in self._files():
+            resolved_path = path.resolve()
+            if use_corpus_index and corpus_query:
+                if not (resolved_path.is_relative_to(index_root) or resolved_path == manifest_path):
+                    continue
             try:
                 lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
             except OSError:
@@ -83,7 +144,15 @@ class WorkspaceRetriever:
                 chunk = lines[start : start + self.chunk_lines]
                 text = "\n".join(chunk)
                 haystack = text.lower()
-                hits = sum(haystack.count(term) for term in terms)
+                # Cap repeated generic values so a large inventory table does
+                # not outrank a small authoritative paragraph. Consecutive
+                # query terms receive a phrase bonus for names and codes.
+                hits = sum(min(haystack.count(term), 3) for term in terms)
+                phrase_hits = sum(
+                    haystack.count(" ".join(phrase_terms[index : index + 2]))
+                    for index in range(max(0, len(phrase_terms) - 1))
+                )
+                hits += phrase_hits * 4
                 if not hits:
                     continue
                 path_bonus = sum(1 for term in terms if term in str(path).lower()) * 0.5
@@ -130,11 +199,14 @@ class WorkspaceRetriever:
 
 
 RAG_GUIDANCE = """RAG mode is enabled for this DU-ME 4 turn.
-Use the supplied workspace snippets as retrieval hints, then verify important
-claims with DU-ME 4's read-only workspace tools. Separate retrieved evidence,
-inference, and the final recommendation. Cite repository paths and line ranges
-when discussing code or documents. Never invent a source, result, benchmark
-number, or tool action that was not observed."""
+Use the supplied workspace snippets as the primary evidence. For a corpus-wide
+summary, do not begin an unbounded file-by-file tool crawl: use the indexed
+reference snippets and manifest, state the evidence coverage, and answer in
+this turn. For a specific factual question, use DU-ME 4's read-only workspace
+tools only when the supplied snippets are insufficient. Separate retrieved
+evidence, inference, and the final recommendation. Cite repository paths and
+line ranges when discussing code or documents. Never invent a source, result,
+benchmark number, or tool action that was not observed."""
 
 
 def build_rag_prompt(prompt: str, retriever: WorkspaceRetriever) -> tuple[str, int]:

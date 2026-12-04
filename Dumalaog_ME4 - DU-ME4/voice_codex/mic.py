@@ -6,6 +6,34 @@ from queue import Empty, Full, Queue
 from collections.abc import Callable
 
 
+_VIRTUAL_AUDIO_MARKERS = (
+    "virtual",
+    "stereo mix",
+    "noise-cancelling",
+    "noise cancelling",
+    "intelligo vac",
+    "fxsound",
+    "sound mapper",
+    "capture driver",
+    "communications",
+    "default -",
+)
+
+
+def _usable_audio_device(info: dict[str, object], direction: str) -> bool:
+    """Keep named physical endpoints out of the selector aliases and loopbacks."""
+
+    channels_key = "max_input_channels" if direction == "input" else "max_output_channels"
+    if int(info.get(channels_key, 0) or 0) <= 0:
+        return False
+    name = str(info.get("name", "")).strip().lower()
+    if not name or any(marker in name for marker in _VIRTUAL_AUDIO_MARKERS):
+        return False
+    if direction == "input":
+        return "speaker" not in name and "output" not in name
+    return not any(marker in name for marker in ("microphone", "mic", "input", "stereo mix"))
+
+
 def _mono_pcm16(pcm16: bytes, channels: int) -> bytes:
     """Downmix interleaved signed-16 PCM without adding an audio dependency."""
 
@@ -133,7 +161,7 @@ class PiMicrophoneCapture:
         default_input = default_device[0] if isinstance(default_device, (tuple, list)) else default_device
         devices: list[dict[str, object]] = []
         for index, info in enumerate(sd.query_devices()):
-            if int(info.get("max_input_channels", 0)) <= 0:
+            if not _usable_audio_device(info, "input"):
                 continue
             devices.append(
                 {
@@ -141,6 +169,30 @@ class PiMicrophoneCapture:
                     "name": str(info.get("name", f"Input {index}")),
                     "default": index == default_input,
                     "max_input_channels": int(info.get("max_input_channels", 0)),
+                    "sample_rate": float(info.get("default_samplerate", 0.0)),
+                }
+            )
+        return devices
+
+    @staticmethod
+    def list_output_devices() -> list[dict[str, object]]:
+        try:
+            import sounddevice as sd
+        except ImportError as exc:
+            raise RuntimeError("Install sounddevice to enable Pi speaker playback") from exc
+
+        default_device = sd.default.device
+        default_output = default_device[1] if isinstance(default_device, (tuple, list)) else default_device
+        devices: list[dict[str, object]] = []
+        for index, info in enumerate(sd.query_devices()):
+            if not _usable_audio_device(info, "output"):
+                continue
+            devices.append(
+                {
+                    "id": index,
+                    "name": str(info.get("name", f"Output {index}")),
+                    "default": index == default_output,
+                    "max_output_channels": int(info.get("max_output_channels", 0)),
                     "sample_rate": float(info.get("default_samplerate", 0.0)),
                 }
             )

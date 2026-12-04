@@ -15,6 +15,7 @@ Environment=CODEX_QWEN_VOICE_CODEX_HOME=%h/.config/jarvis-codex
 Environment=QWEN_ASR_BASE_URL=http://10.153.60.233:8000/v1
 Environment=QWEN_ASR_TIMEOUT_S=8
 Environment=ME4_ASR_MODE=moonshine
+Environment=ME4_PERMISSION_MODE=full_access
 Environment=QWEN_TTS_BASE_URL=http://10.153.60.233:8001/v1
 Environment=ME4_ASR_FALLBACK_PROVIDER=local_whisper
 Environment=ME4_ASR_FALLBACK_MODEL=base

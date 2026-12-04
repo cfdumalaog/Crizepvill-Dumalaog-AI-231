@@ -26,6 +26,7 @@ class VoiceCodexPipeline:
         self.tts = tts
         self.vad = vad
         self._turn_lock = threading.Lock()
+        self._asr_lock = threading.Lock()
 
     def submit_text(self, text: str) -> PipelineResponse:
         prompt = text.strip()
@@ -53,8 +54,24 @@ class VoiceCodexPipeline:
 
         return self._submit_segment(segment)
 
+    def transcribe_audio(self, pcm16: bytes, sample_rate: int) -> str:
+        """Transcribe a partial or final audio buffer without running the agent."""
+
+        with self._asr_lock:
+            return self.asr.transcribe(pcm16, sample_rate).strip()
+
+    def try_transcribe_audio(self, pcm16: bytes, sample_rate: int) -> str | None:
+        """Return a partial transcript without waiting behind final ASR."""
+
+        if not self._asr_lock.acquire(blocking=False):
+            return None
+        try:
+            return self.asr.transcribe(pcm16, sample_rate).strip()
+        finally:
+            self._asr_lock.release()
+
     def _submit_segment(self, segment: VoiceSegment) -> PipelineResponse | None:
-        transcript = self.asr.transcribe(segment.pcm16, segment.sample_rate).strip()
+        transcript = self.transcribe_audio(segment.pcm16, segment.sample_rate)
         if not transcript:
             return None
         return self._run_turn(input_mode="voice", transcript=transcript)

@@ -2,7 +2,7 @@ import threading
 import time
 from pathlib import Path
 
-from voice_codex.tasks import CodexTaskManager
+from voice_codex.tasks import CodexTaskManager, _web_query
 
 
 class SlowAgent:
@@ -144,6 +144,54 @@ def test_rag_auto_detection_marks_research_as_background(tmp_path: Path) -> None
         assert done["response"] == "retrieved"
     finally:
         manager.shutdown()
+
+
+def test_archive_summary_is_background_and_read_only(tmp_path: Path) -> None:
+    class FastAgent:
+        def run_isolated(self, prompt: str, *, read_only: bool = False) -> str:
+            assert read_only is True
+            assert "RAG mode is enabled" in prompt
+            return "archive summary"
+
+        def run(self, prompt: str) -> str:
+            raise AssertionError("archive summaries should use an isolated thread")
+
+    manager = CodexTaskManager(FastAgent(), repo_root=tmp_path)
+    try:
+        task = manager.submit("Summarize all the documents in the ME4zip file.", rag=True)
+        done = wait_for(manager, task["id"], "completed")
+        assert done["lane"] == "background"
+        assert done["response"] == "archive summary"
+    finally:
+        manager.shutdown()
+
+
+def test_rag_prompt_does_not_append_unrelated_long_term_memory(tmp_path: Path) -> None:
+    class CaptureAgent:
+        def __init__(self) -> None:
+            self.prompt = ""
+
+        def run_isolated(self, prompt: str, *, read_only: bool = False) -> str:
+            self.prompt = prompt
+            return "grounded response"
+
+    from voice_codex.memory import MemoryStore
+
+    memory = MemoryStore(tmp_path / "memory.sqlite3")
+    memory.remember("An unrelated benchmark fact", kind="outcome")
+    agent = CaptureAgent()
+    manager = CodexTaskManager(agent, repo_root=tmp_path, memory=memory)
+    try:
+        task = manager.submit("Summarize all the documents in the ME4zip file.", rag=True)
+        done = wait_for(manager, task["id"], "completed")
+        assert done["response"] == "grounded response"
+        assert "unrelated benchmark fact" not in agent.prompt
+    finally:
+        manager.shutdown()
+
+
+def test_web_query_removes_search_for_prefix() -> None:
+    assert _web_query("Search the web for official Python documentation") == "official Python documentation"
 
 
 def test_health_check_is_deterministic_and_does_not_use_stale_workspace_evidence(tmp_path: Path) -> None:

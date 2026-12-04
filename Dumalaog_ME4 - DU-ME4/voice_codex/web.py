@@ -3,31 +3,35 @@ from __future__ import annotations
 import argparse
 import array
 import base64
+import io
 import json
 import os
 import shutil
 import sys
 import subprocess
 import threading
+import wave
 from dataclasses import replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Full, Queue
 from typing import Any
+from urllib import request as urlrequest
 from urllib.parse import parse_qs, urlparse
 
 from .asr import (
-    FallbackAsr,
+    GeminiAsr,
     FasterWhisperAsr,
     MoonshineAsr,
     OpenAICompatibleAsr,
     OpenAIWhisperAsr,
 )
 from .codex_bridge import CodexSession
-from .config import VoiceConfig
+from .config import DEFAULT_PERMISSION_MODE, PERMISSION_MODES, VoiceConfig
 from .github_pages import GitHubPagesPublisher
 from .layer_models import LayerModelRegistry
+from .local_asr_models import FASTER_WHISPER_SPECS
 from .market import get_stock_quote
 from .mic import PiMicrophoneCapture
 from .mcp_surface import McpSurface
@@ -36,7 +40,7 @@ from .persona import DU_ME_4_NAME, DU_ME_4_PRONUNCIATION, sanitize_user_response
 from .pipeline import PipelineResponse, VoiceCodexPipeline
 from .rag import WorkspaceRetriever
 from .tasks import CodexTaskManager
-from .tts import OpenAICompatibleTts
+from .tts import OpenAICompatibleTts, play_wav_on_device
 from .ui import DUME_INDEX_HTML
 from .vad import EnergyVad, VadConfig
 from .web_search import WebSearch
@@ -59,6 +63,25 @@ class WavCaptureOutput:
             latest = self._latest
             self._latest = None
             return latest
+
+
+PERMISSION_CHOICES = [
+    {
+        "value": "full_access",
+        "label": "Full permission",
+        "description": "Unrestricted project and tool access without approval prompts.",
+    },
+    {
+        "value": "workspace_write",
+        "label": "Project write",
+        "description": "Read and write inside the active project scope.",
+    },
+    {
+        "value": "read_only",
+        "label": "Read-only",
+        "description": "Inspect and retrieve without modifying project files.",
+    },
+]
 
 
 def resample_pcm16(pcm16: bytes, input_rate: int, output_rate: int) -> bytes:
@@ -127,10 +150,17 @@ class WebRuntime:
         self._workspace_lock = threading.RLock()
         self.tts_output = WavCaptureOutput()
         self._tts_lock = threading.Lock()
+        self._pi_partial_lock = threading.Lock()
+        self._pi_partial_frames: list[bytes] = []
+        self._pi_partial_transcript = ""
+        self._pi_partial_busy = False
+        self._pi_partial_generation = 0
         self._pi_vad_lock = threading.Lock()
+        self._vad_lock = threading.Lock()
         self._pi_turn_error: str | None = None
         self._model_mode = config.model
         self._vad_mode = "energy_vad"
+        self._vad_sensitivity = 0.5
         self._tts_mode = config.tts_model
         self.agent = CodexSession(config)
         self.tts = OpenAICompatibleTts(
@@ -145,7 +175,7 @@ class WebRuntime:
             agent=self.agent,
             asr=self._build_asr(self._asr_mode),
             tts=self.tts,
-            vad=EnergyVad(VadConfig(sample_rate=config.sample_rate, frame_ms=config.frame_ms)),
+            vad=EnergyVad(self._vad_config(self._vad_sensitivity)),
         )
         self._pi_mic_results: Queue[dict[str, Any]] = Queue(maxsize=8)
         self.pi_microphone = PiMicrophoneCapture(
@@ -172,72 +202,84 @@ class WebRuntime:
 
     def _configured_asr_mode(self) -> str:
         explicit = os.getenv("ME4_ASR_MODE", "").strip().lower()
-        if explicit in {"qwen", "qwen_local_whisper", "local_whisper", "faster_whisper_tiny", "faster_whisper_base", "moonshine", "qwen_whisper"}:
+        aliases = {
+            # Older deployments used these names for a primary-plus-fallback
+            # chain. Preserve startup compatibility, but select only one
+            # provider now.
+            "qwen_local_whisper": "qwen",
+            "qwen_whisper": "whisper",
+            "local_whisper": "faster_whisper_base",
+        }
+        if explicit in aliases:
+            return aliases[explicit]
+        if explicit in {"qwen", "gemini", "whisper", "faster_whisper_tiny", "faster_whisper_base", "moonshine", "moonshine_tiny"}:
             return explicit
-        provider = self.config.asr_fallback_provider.strip().lower()
-        if provider in {"local_whisper", "faster_whisper"}:
-            return "qwen_local_whisper"
-        if provider == "whisper":
-            return "qwen_whisper"
-        return "qwen"
+        # Moonshine is the installed local default. Other providers must be
+        # selected explicitly in Layers; no automatic ASR fallback is used.
+        return "moonshine"
 
     def _build_asr(self, mode: str) -> Any:
-        primary = OpenAICompatibleAsr(
-            base_url=self.config.asr_base_url,
-            model=self.config.asr_model,
-            api_key_env=self.config.asr_api_key_env,
-            timeout_s=self.config.asr_timeout_s,
-            protocol=self.config.asr_protocol,
-            language=self.config.asr_language,
-            prompt=self.config.asr_prompt,
-        )
+        mode = {
+            "qwen_local_whisper": "qwen",
+            "qwen_whisper": "whisper",
+            "local_whisper": "faster_whisper_base",
+        }.get(mode, mode)
         if mode == "qwen":
-            return primary
+            return OpenAICompatibleAsr(
+                base_url=self.config.asr_base_url,
+                model=self.config.asr_model,
+                api_key_env=self.config.asr_api_key_env,
+                timeout_s=self.config.asr_timeout_s,
+                protocol=self.config.asr_protocol,
+                language=self.config.asr_language,
+                prompt=self.config.asr_prompt,
+            )
+        if mode == "gemini":
+            return GeminiAsr(
+                base_url=self.config.asr_gemini_base_url,
+                model=self.config.asr_gemini_model,
+                api_key_env=self.config.asr_gemini_api_key_env,
+                timeout_s=self.config.asr_gemini_timeout_s,
+                language=self.config.asr_language,
+                prompt=self.config.asr_prompt,
+            )
+        if mode == "whisper":
+            return OpenAIWhisperAsr(
+                base_url=self.config.asr_fallback_base_url,
+                model=self.config.asr_fallback_model,
+                api_key_env=self.config.asr_fallback_api_key_env,
+                language=self.config.asr_language,
+            )
         local_model = self.config.asr_fallback_model
         if mode == "faster_whisper_tiny":
             local_model = "tiny"
         elif mode == "faster_whisper_base":
             local_model = "base"
-        if mode == "moonshine":
+        if mode in {"moonshine", "moonshine_tiny"}:
             return MoonshineAsr(
                 language=self.config.asr_language,
-                model_arch=self.config.asr_moonshine_model_arch,
+                model_arch="tiny_streaming" if mode == "moonshine_tiny" else self.config.asr_moonshine_model_arch,
                 model_cache_dir=self.config.asr_moonshine_model_dir or None,
             )
         if mode in {"local_whisper", "faster_whisper_tiny", "faster_whisper_base"}:
+            spec = FASTER_WHISPER_SPECS.get(local_model)
             return FasterWhisperAsr(
                 model=local_model,
                 device=self.config.asr_fallback_device,
                 compute_type=self.config.asr_fallback_compute_type,
                 model_download_root=self.config.asr_fallback_model_dir or None,
+                revision=spec.revision if spec else None,
+                local_files_only=True,
                 language=self.config.asr_language,
                 initial_prompt=self.config.asr_prompt,
             )
-        if mode == "qwen_local_whisper":
-            return FallbackAsr(
-                primary=primary,
-                secondary=FasterWhisperAsr(
-                    model=self.config.asr_fallback_model,
-                    device=self.config.asr_fallback_device,
-                    compute_type=self.config.asr_fallback_compute_type,
-                    model_download_root=self.config.asr_fallback_model_dir or None,
-                    language=self.config.asr_language,
-                    initial_prompt=self.config.asr_prompt,
-                ),
-                secondary_name="local Whisper fallback",
-            )
-        if mode == "qwen_whisper":
-            return FallbackAsr(
-                primary=primary,
-                secondary=OpenAIWhisperAsr(
-                    base_url=self.config.asr_fallback_base_url,
-                    model=self.config.asr_fallback_model,
-                    api_key_env=self.config.asr_fallback_api_key_env,
-                    language=self.config.asr_language,
-                ),
-                secondary_name="Whisper fallback",
-            )
         raise ValueError(f"unsupported ASR layer: {mode}")
+
+    @staticmethod
+    def _close_asr(asr: Any) -> None:
+        close = getattr(asr, "close", None)
+        if callable(close):
+            close()
 
     def _custom_layer(self, model_id: str, layer: str) -> dict[str, Any]:
         record = self.layer_models.get(model_id)
@@ -292,13 +334,13 @@ class WebRuntime:
 
     def layers(self) -> dict[str, Any]:
         asr_choices = [
-            {"value": "qwen_local_whisper", "label": "Qwen2-Audio → local Whisper"},
-            {"value": "qwen", "label": "Qwen2-Audio only"},
-            {"value": "local_whisper", "label": "Faster-Whisper base (balanced)"},
-            {"value": "faster_whisper_tiny", "label": "Faster-Whisper tiny (fast)"},
-            {"value": "faster_whisper_base", "label": "Faster-Whisper base (balanced)"},
+            {"value": "qwen", "label": "Qwen2-Audio (selected only)"},
+            {"value": "gemini", "label": f"Gemini · {self.config.asr_gemini_model} (cloud)"},
+            {"value": "faster_whisper_tiny", "label": "Faster-Whisper tiny (selected only)"},
+            {"value": "faster_whisper_base", "label": "Faster-Whisper base (selected only)"},
+            {"value": "moonshine_tiny", "label": "Moonshine v2 Tiny Streaming (faster, local)"},
             {"value": "moonshine", "label": "Moonshine v2 Small Streaming (local)"},
-            {"value": "qwen_whisper", "label": "Qwen2-Audio → cloud Whisper"},
+            {"value": "whisper", "label": "Cloud Whisper (selected only)"},
         ]
         model_choices = [{"value": self.config.model, "label": self.config.model}]
         model_choices.extend({"value": item["id"], "label": f"{item['model']} · custom"} for item in self.layer_models.list("model"))
@@ -327,9 +369,61 @@ class WebRuntime:
             ],
         }
 
+    @staticmethod
+    def _vad_thresholds(sensitivity: float) -> tuple[float, float]:
+        """Map the UI's 0..1 sensitivity to Energy VAD RMS thresholds.
+
+        The midpoint intentionally reproduces the original 500/260 defaults.
+        Higher sensitivity lowers both thresholds so quieter speech can start
+        and sustain a turn; lower sensitivity filters more background noise.
+        """
+
+        value = max(0.0, min(1.0, float(sensitivity)))
+        start_rms = round(900.0 - (800.0 * value), 2)
+        stop_rms = round(468.0 - (416.0 * value), 2)
+        return start_rms, stop_rms
+
+    def _vad_config(self, sensitivity: float) -> VadConfig:
+        start_rms, stop_rms = self._vad_thresholds(sensitivity)
+        return VadConfig(
+            sample_rate=self.config.sample_rate,
+            frame_ms=self.config.frame_ms,
+            start_rms=start_rms,
+            stop_rms=stop_rms,
+        )
+
+    def vad_settings(self) -> dict[str, Any]:
+        with self._vad_lock:
+            config = self.pipeline.vad.config
+            return {
+                "ok": True,
+                "mode": self._vad_mode,
+                "sensitivity": round(self._vad_sensitivity, 3),
+                "start_rms": config.start_rms,
+                "stop_rms": config.stop_rms,
+                "description": "Higher values accept quieter speech; lower values filter more background noise.",
+            }
+
+    def set_vad_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            sensitivity = float(payload.get("sensitivity", self._vad_sensitivity))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("VAD sensitivity must be a number from 0 to 1") from exc
+        if not 0.0 <= sensitivity <= 1.0:
+            raise ValueError("VAD sensitivity must be between 0 and 1")
+        with self._vad_lock:
+            self._vad_sensitivity = sensitivity
+            self.pipeline.vad.config = self._vad_config(sensitivity)
+        return self.vad_settings()
+
     def set_layers(self, payload: dict[str, Any]) -> dict[str, Any]:
         requested = str(payload.get("asr", self._asr_mode)).strip().lower()
-        choices = {"qwen", "qwen_local_whisper", "local_whisper", "faster_whisper_tiny", "faster_whisper_base", "moonshine", "qwen_whisper"}
+        requested = {
+            "qwen_local_whisper": "qwen",
+            "qwen_whisper": "whisper",
+            "local_whisper": "faster_whisper_base",
+        }.get(requested, requested)
+        choices = {"qwen", "gemini", "whisper", "faster_whisper_tiny", "faster_whisper_base", "moonshine_tiny", "moonshine"}
         requested_model = str(payload.get("model", self._model_mode)).strip()
         requested_vad = str(payload.get("vad", self._vad_mode)).strip()
         requested_tts = str(payload.get("tts", self._tts_mode)).strip()
@@ -339,8 +433,17 @@ class WebRuntime:
         if requested not in choices and custom_asr is None:
             raise ValueError("unsupported ASR layer selection")
         with self._tts_lock:
-            self.pipeline.asr = self._custom_asr(self._custom_layer(requested, "asr")) if requested.startswith("custom:") else self._build_asr(requested)
-            self._asr_mode = requested
+            previous_asr = self.pipeline.asr
+            if requested != self._asr_mode or requested.startswith("custom:"):
+                next_asr = (
+                    self._custom_asr(self._custom_layer(requested, "asr"))
+                    if requested.startswith("custom:")
+                    else self._build_asr(requested)
+                )
+                self.pipeline.asr = next_asr
+                self._asr_mode = requested
+                if next_asr is not previous_asr:
+                    self._close_asr(previous_asr)
             if requested_vad not in {"energy_vad", self._vad_mode}:
                 raise ValueError("custom VAD is saved in the catalog but has no runtime adapter yet")
             if requested_model not in {self._model_mode, self.config.model}:
@@ -370,6 +473,27 @@ class WebRuntime:
     def submit_text(self, text: str) -> dict[str, Any]:
         result = self.pipeline.submit_text(text)
         return self._payload(result)
+
+    def transcribe_voice(self, pcm16: bytes, input_rate: int) -> dict[str, Any]:
+        """Transcribe a browser turn without waiting for agent work or TTS."""
+
+        audio = resample_pcm16(pcm16, input_rate, self.config.sample_rate)
+        peak, rms = pcm16_signal_level(audio)
+        if peak < 160 and rms < 45:
+            return {
+                "ok": True,
+                "input_mode": "voice",
+                "input_source": "laptop",
+                "transcript": "",
+                "voice_diagnostic": {"reason": "near_silence", "peak": peak, "rms": rms},
+            }
+        transcript = self.pipeline.transcribe_audio(audio, self.config.sample_rate)
+        return {
+            "ok": True,
+            "input_mode": "voice",
+            "input_source": "laptop",
+            "transcript": transcript,
+        }
 
     def queue_text(
         self,
@@ -465,10 +589,82 @@ class WebRuntime:
             payload["input_source"] = "laptop"
             return payload
 
+    def transcribe_partial_voice(self, pcm16: bytes, input_rate: int) -> dict[str, Any]:
+        """Return rolling ASR text without invoking the agent or TTS."""
+
+        audio = resample_pcm16(pcm16, input_rate, self.config.sample_rate)
+        peak, rms = pcm16_signal_level(audio)
+        if peak < 160 and rms < 45:
+            return {"ok": True, "partial": True, "transcript": "", "busy": False}
+        transcript = self.pipeline.try_transcribe_audio(audio, self.config.sample_rate)
+        if transcript is None:
+            return {"ok": True, "partial": True, "transcript": "", "busy": True}
+        return {"ok": True, "partial": True, "transcript": transcript, "busy": False}
+
+    def _pi_request(self, path: str, payload: dict[str, object] | None = None) -> dict[str, Any]:
+        if not self.config.pi_service_url:
+            raise RuntimeError("Pi service URL is not configured")
+        endpoint = self.config.pi_service_url.rstrip("/") + path
+        if payload is None:
+            req = urlrequest.Request(endpoint, headers={"Accept": "application/json"})
+        else:
+            req = urlrequest.Request(
+                endpoint,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Accept": "application/json", "Content-Type": "application/json"},
+                method="POST",
+            )
+        with urlrequest.urlopen(req, timeout=5.0) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        if not isinstance(result, dict):
+            raise RuntimeError("Pi service returned an invalid response")
+        return result
+
+    def _pi_audio_request(self, wav_bytes: bytes, device: object) -> dict[str, Any]:
+        if not self.config.pi_service_url:
+            raise RuntimeError("Pi service URL is not configured")
+        endpoint = self.config.pi_service_url.rstrip("/") + "/api/pi-audio/play"
+        req = urlrequest.Request(
+            endpoint,
+            data=wav_bytes,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "audio/wav",
+                "X-Audio-Device": str(device),
+            },
+            method="POST",
+        )
+        with urlrequest.urlopen(req, timeout=5.0) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        if not isinstance(result, dict):
+            raise RuntimeError("Pi service returned an invalid audio response")
+        return result
+
+    def pi_audio_devices(self) -> dict[str, list[dict[str, object]]]:
+        if self.config.pi_service_url:
+            result = self._pi_request("/api/pi-audio/devices")
+            devices = result.get("devices")
+            if isinstance(devices, dict):
+                return {
+                    "inputs": list(devices.get("inputs", [])),
+                    "outputs": list(devices.get("outputs", [])),
+                }
+            raise RuntimeError("Pi service returned no audio device lists")
+        return {
+            "inputs": PiMicrophoneCapture.list_input_devices(),
+            "outputs": PiMicrophoneCapture.list_output_devices(),
+        }
+
     def pi_microphone_devices(self) -> list[dict[str, object]]:
-        return PiMicrophoneCapture.list_input_devices()
+        return self.pi_audio_devices()["inputs"]
+
+    def pi_speaker_devices(self) -> list[dict[str, object]]:
+        return self.pi_audio_devices()["outputs"]
 
     def start_pi_microphone(self, device: object = None) -> dict[str, object]:
+        if self.config.pi_service_url:
+            result = self._pi_request("/api/pi-mic/start", {"device": device})
+            return dict(result.get("state", result))
         selected: int | str | None
         if device in (None, "", "default"):
             selected = None
@@ -494,22 +690,33 @@ class WebRuntime:
             raise RuntimeError("A different Pi microphone is already running; pause it before switching devices")
         self._clear_pi_results()
         self._pi_turn_error = None
+        self._reset_pi_partial()
         self.pi_microphone.start(selected)
         return self.pi_microphone_status()
 
     def stop_pi_microphone(self) -> dict[str, object]:
+        if self.config.pi_service_url:
+            result = self._pi_request("/api/pi-mic/stop", {})
+            return dict(result.get("state", result))
         self.pi_microphone.stop()
         with self._tts_lock:
             response = self.pipeline.flush_audio()
             if response is not None:
                 self._queue_pi_result(self._payload(response))
+        self._reset_pi_partial()
         return self.pi_microphone_status()
 
     def pi_microphone_status(self) -> dict[str, object]:
+        if self.config.pi_service_url:
+            result = self._pi_request("/api/pi-mic/state")
+            return dict(result.get("state", result))
         state = self.pi_microphone.status()
         state["queued_results"] = self._pi_mic_results.qsize()
         state["vad_active"] = self.pipeline.vad.active
         state["turn_error"] = self._pi_turn_error
+        with self._pi_partial_lock:
+            state["partial_transcript"] = self._pi_partial_transcript
+            state["partial_busy"] = self._pi_partial_busy
         return state
 
     def request_service_restart(self) -> None:
@@ -526,7 +733,7 @@ class WebRuntime:
             # the same bind address and port.
             threading.Event().wait(0.25)
             subprocess.run(
-                ["systemctl", "--user", "restart", "me4-codex-jarvis.service"],
+                ["systemctl", "--user", "restart", "du-me4.service"],
                 check=False,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -536,6 +743,10 @@ class WebRuntime:
         threading.Thread(target=restart, name="du-me-4-service-restart", daemon=True).start()
 
     def pop_pi_microphone_result(self) -> dict[str, Any] | None:
+        if self.config.pi_service_url:
+            result = self._pi_request("/api/pi-mic/result")
+            value = result.get("result")
+            return value if isinstance(value, dict) else None
         try:
             result = self._pi_mic_results.get_nowait()
             if result.get("error") == self._pi_turn_error:
@@ -544,13 +755,45 @@ class WebRuntime:
         except Empty:
             return None
 
+    def play_pi_audio(self, wav_bytes: bytes, device: object) -> dict[str, object]:
+        selected = None if device in (None, "", "default") else device
+        if isinstance(selected, str) and selected.isdigit():
+            selected = int(selected)
+        if self.config.pi_service_url:
+            return dict(self._pi_audio_request(wav_bytes, selected))
+
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
+            duration_s = wav.getnframes() / max(1, wav.getframerate())
+        threading.Thread(
+            target=play_wav_on_device,
+            args=(wav_bytes, selected),
+            name="du-me-4-pi-speaker",
+            daemon=True,
+        ).start()
+        return {"ok": True, "device": selected, "duration_s": duration_s}
+
     def _process_pi_audio_frame(self, frame: bytes) -> None:
         # VAD must stay on the capture worker and finish within one audio
         # callback interval.  ASR, the agent, and TTS can take seconds, so a
         # blocking call here used to fill the bounded frame queue and drop
         # spoken audio while the previous turn was still being processed.
+        partial_snapshot: tuple[bytes, int] | None = None
         with self._pi_vad_lock:
+            was_active = self.pipeline.vad.active
             segment = self.pipeline.vad.feed(frame)
+            if self.pipeline.vad.active:
+                with self._pi_partial_lock:
+                    if not was_active:
+                        self._pi_partial_frames = [frame]
+                    else:
+                        self._pi_partial_frames.append(frame)
+                    duration_ms = len(self._pi_partial_frames) * self.config.frame_ms
+                    if duration_ms >= 2_000 and not self._pi_partial_busy:
+                        self._pi_partial_busy = True
+                        window_frames = self._pi_partial_frames[-min(len(self._pi_partial_frames), 350) :]
+                        partial_snapshot = (b"".join(window_frames), self._pi_partial_generation)
+            elif segment is not None:
+                self._reset_pi_partial_locked()
         if segment is not None:
             threading.Thread(
                 target=self._process_pi_segment,
@@ -558,6 +801,34 @@ class WebRuntime:
                 name="du-me-4-pi-turn",
                 daemon=True,
             ).start()
+        if partial_snapshot is not None:
+            threading.Thread(
+                target=self._process_pi_partial,
+                args=partial_snapshot,
+                name="du-me-4-pi-partial-asr",
+                daemon=True,
+            ).start()
+
+    def _process_pi_partial(self, pcm16: bytes, generation: int) -> None:
+        try:
+            transcript = self.pipeline.try_transcribe_audio(pcm16, self.config.sample_rate)
+            if transcript:
+                with self._pi_partial_lock:
+                    if generation == self._pi_partial_generation:
+                        self._pi_partial_transcript = transcript
+        finally:
+            with self._pi_partial_lock:
+                self._pi_partial_busy = False
+
+    def _reset_pi_partial_locked(self) -> None:
+        self._pi_partial_generation += 1
+        self._pi_partial_frames = []
+        self._pi_partial_transcript = ""
+        self._pi_partial_busy = False
+
+    def _reset_pi_partial(self) -> None:
+        with self._pi_partial_lock:
+            self._reset_pi_partial_locked()
 
     def _process_pi_segment(self, segment: Any) -> None:
         try:
@@ -641,19 +912,19 @@ class WebRuntime:
                 "project_scoped_working_directory",
             ],
             "model": self.config.model,
+            "permissions": self.permission_settings(),
             "text_endpoint": self.config.vllm_base_url,
             "asr_endpoint": self.config.asr_base_url,
-            "asr_fallback": {
-                "provider": self.config.asr_fallback_provider or None,
-                "endpoint": self.config.asr_fallback_base_url
+            "asr_selection": {
+                "mode": self._asr_mode,
+                "policy": "single selected provider; no automatic fallback",
+                "gemini_model": self.config.asr_gemini_model,
+                "gemini_key_configured": bool(os.getenv(self.config.asr_gemini_api_key_env)),
+                "whisper_endpoint": self.config.asr_fallback_base_url
                 if fallback_provider == "whisper"
                 else None,
-                "model": self.config.asr_fallback_model
-                if self.config.asr_fallback_provider
-                else None,
-                "device": self.config.asr_fallback_device
-                if fallback_provider in {"local_whisper", "faster_whisper"}
-                else None,
+                "whisper_model": self.config.asr_fallback_model,
+                "local_device": self.config.asr_fallback_device,
             },
             "layers": self.layers(),
             "tts_endpoint": self.config.tts_base_url,
@@ -662,10 +933,29 @@ class WebRuntime:
             "workspace": self.workspace_state(),
         }
 
+    def permission_settings(self) -> dict[str, Any]:
+        current = self.config.permission_mode
+        if current not in PERMISSION_MODES:
+            current = DEFAULT_PERMISSION_MODE
+        return {"current": current, "choices": PERMISSION_CHOICES}
+
+    def set_permission_mode(self, mode: object) -> dict[str, Any]:
+        selected = str(mode or DEFAULT_PERMISSION_MODE).strip().lower()
+        if selected not in PERMISSION_MODES:
+            raise ValueError("permission level must be full_access, workspace_write, or read_only")
+        if selected != self.config.permission_mode:
+            self._rebind_agent(replace(self.config, permission_mode=selected))
+        return self.permission_settings()
+
     def reset(self) -> None:
-        # Do not close the shared Codex client here: a background task may still
-        # be using an isolated thread. New-chat clears the voice capture state
-        # and removes queued UI tasks; completed/running Codex work remains safe.
+        # Keep the shared app-server client alive, but discard the primary
+        # provider conversation so a New conversation cannot inherit old facts.
+        reset_conversation = getattr(self.agent, "reset_conversation", None)
+        if callable(reset_conversation):
+            reset_conversation()
+        # Background workers use isolated CodexSession instances, so this does
+        # not interrupt them. New-chat clears queued UI tasks; completed/running
+        # background work remains safe and is still visible as its own task.
         self.pi_microphone.stop()
         self._clear_pi_results()
         self.tasks.reset()
@@ -700,6 +990,12 @@ class CodexWebHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/layers":
             self._send_json(HTTPStatus.OK, self.runtime.layers())
+            return
+        if parsed.path == "/api/permissions":
+            self._send_json(HTTPStatus.OK, {"ok": True, **self.runtime.permission_settings()})
+            return
+        if parsed.path == "/api/vad":
+            self._send_json(HTTPStatus.OK, self.runtime.vad_settings())
             return
         if parsed.path in {"/api/layers/setup", "/api/layer-setup"}:
             layer = parse_qs(parsed.query).get("layer", [""])[0]
@@ -744,6 +1040,20 @@ class CodexWebHandler(BaseHTTPRequestHandler):
                 self._send_json(
                     HTTPStatus.SERVICE_UNAVAILABLE,
                     {"ok": False, "error": sanitize_user_response(str(exc)), "devices": []},
+                )
+            return
+        if parsed.path == "/api/pi-audio/devices":
+            try:
+                devices = self.runtime.pi_audio_devices()
+                self._send_json(HTTPStatus.OK, {"ok": True, "devices": devices})
+            except Exception as exc:
+                self._send_json(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {
+                        "ok": False,
+                        "error": sanitize_user_response(str(exc)),
+                        "devices": {"inputs": [], "outputs": []},
+                    },
                 )
             return
         if parsed.path == "/api/pi-mic/state":
@@ -815,6 +1125,20 @@ class CodexWebHandler(BaseHTTPRequestHandler):
                 result = self.runtime.set_layers(request_payload)
                 self._send_json(HTTPStatus.OK, result)
                 return
+            if parsed.path == "/api/permissions":
+                request_payload = json.loads(body.decode("utf-8")) if body else {}
+                if not isinstance(request_payload, dict):
+                    raise ValueError("permission settings must be a JSON object")
+                result = self.runtime.set_permission_mode(request_payload.get("mode"))
+                self._send_json(HTTPStatus.OK, {"ok": True, **result})
+                return
+            if parsed.path == "/api/vad":
+                request_payload = json.loads(body.decode("utf-8")) if body else {}
+                if not isinstance(request_payload, dict):
+                    raise ValueError("VAD settings must be a JSON object")
+                result = self.runtime.set_vad_settings(request_payload)
+                self._send_json(HTTPStatus.OK, result)
+                return
             if parsed.path in {"/api/layers/setup", "/api/layer-setup"}:
                 request_payload = json.loads(body.decode("utf-8")) if body else {}
                 if not isinstance(request_payload, dict):
@@ -859,13 +1183,28 @@ class CodexWebHandler(BaseHTTPRequestHandler):
                 result = self.runtime.stop_pi_microphone()
                 self._send_json(HTTPStatus.OK, {"ok": True, "state": result})
                 return
+            if parsed.path == "/api/pi-audio/play":
+                device = self.headers.get("X-Audio-Device", "")
+                result = self.runtime.play_pi_audio(body, device)
+                self._send_json(HTTPStatus.OK, result)
+                return
             if parsed.path == "/api/restart":
                 self.runtime.request_service_restart()
                 self._send_json(HTTPStatus.ACCEPTED, {"ok": True, "restarting": True})
                 return
+            if parsed.path == "/api/voice/transcribe":
+                input_rate = int(self.headers.get("X-Sample-Rate", str(self.runtime.config.sample_rate)))
+                result = self.runtime.transcribe_voice(body, input_rate)
+                self._send_json(HTTPStatus.OK, result)
+                return
             if parsed.path == "/api/voice":
                 input_rate = int(self.headers.get("X-Sample-Rate", str(self.runtime.config.sample_rate)))
                 result = self.runtime.submit_voice(body, input_rate)
+                self._send_json(HTTPStatus.OK, result)
+                return
+            if parsed.path == "/api/voice/partial":
+                input_rate = int(self.headers.get("X-Sample-Rate", str(self.runtime.config.sample_rate)))
+                result = self.runtime.transcribe_partial_voice(body, input_rate)
                 self._send_json(HTTPStatus.OK, result)
                 return
             if parsed.path == "/api/reset":

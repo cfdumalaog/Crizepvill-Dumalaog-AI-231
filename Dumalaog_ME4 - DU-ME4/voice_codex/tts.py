@@ -29,18 +29,26 @@ class NullAudioOutput:
         del wav_bytes
 
 
+def play_wav_on_device(wav_bytes: bytes, device: int | str | None = None) -> float:
+    """Play a WAV through a named PortAudio output and return its duration."""
+
+    try:
+        import sounddevice as sd
+    except ImportError as exc:
+        raise RuntimeError("Install sounddevice to enable speaker playback") from exc
+    import io
+
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
+        frames = wav.readframes(wav.getnframes())
+        duration_s = wav.getnframes() / max(1, wav.getframerate())
+        sd.play(frames, wav.getframerate(), device=device, channels=wav.getnchannels(), dtype="int16")
+        sd.wait()
+    return duration_s
+
+
 class SoundDeviceAudioOutput:
     def play_wav(self, wav_bytes: bytes) -> None:
-        try:
-            import sounddevice as sd
-        except ImportError as exc:
-            raise RuntimeError("Install sounddevice to enable speaker playback") from exc
-        import io
-
-        with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
-            frames = wav.readframes(wav.getnframes())
-            sd.play(frames, wav.getframerate(), channels=wav.getnchannels(), dtype="int16")
-            sd.wait()
+        play_wav_on_device(wav_bytes)
 
 
 @dataclass(slots=True)

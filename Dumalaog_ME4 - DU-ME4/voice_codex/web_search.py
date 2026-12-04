@@ -9,6 +9,7 @@ cache is the short-term memory for repeated web questions.
 from __future__ import annotations
 
 import html
+import base64
 import threading
 import time
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from urllib import parse, request
 
 
 SEARCH_URL = "https://html.duckduckgo.com/html/"
+FALLBACK_SEARCH_URL = "https://www.bing.com/search"
 _USER_AGENT = "DU-ME-4-Web-Search/1.0"
 
 
@@ -28,6 +30,18 @@ def _now() -> str:
 def _safe_url(value: str) -> str | None:
     value = html.unescape(str(value or "")).strip()
     parsed = parse.urlparse(value)
+    # Bing wraps destination links in a signed redirect. Decode only the
+    # documented base64 ``u=a1...`` destination so citations remain readable.
+    if parsed.netloc.lower().endswith("bing.com") and parsed.path.startswith("/ck/a"):
+        encoded = parse.parse_qs(parsed.query).get("u", [""])[0]
+        if encoded.startswith("a1"):
+            try:
+                decoded = base64.urlsafe_b64decode(encoded[2:] + "=" * (-len(encoded[2:]) % 4)).decode("utf-8")
+                if decoded.startswith(("http://", "https://")):
+                    value = decoded
+                    parsed = parse.urlparse(value)
+            except (ValueError, UnicodeDecodeError):
+                pass
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
         return None
     return value
@@ -93,6 +107,69 @@ class _DuckParser(HTMLParser):
         self._current_snippet = ""
 
 
+class _BingParser(HTMLParser):
+    """Parse Bing's public HTML result cards when DuckDuckGo changes shape."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.results: list[WebResult] = []
+        self._in_result = False
+        self._title_active = False
+        self._snippet_active = False
+        self._buffer: list[str] = []
+        self._current_url: str | None = None
+        self._current_title = ""
+        self._current_snippet = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        classes = set((attributes.get("class") or "").split())
+        if tag == "li" and "b_algo" in classes:
+            self._finish()
+            self._in_result = True
+            return
+        if not self._in_result:
+            return
+        if tag == "a" and not self._current_url and self._current_title == "":
+            self._current_url = _safe_url(attributes.get("href") or "")
+            self._title_active = True
+            self._buffer = []
+        elif tag == "p" and self._current_title:
+            self._snippet_active = True
+            self._buffer = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._title_active:
+            self._current_title = " ".join("".join(self._buffer).split())
+            self._title_active = False
+        elif tag == "p" and self._snippet_active:
+            self._current_snippet = " ".join("".join(self._buffer).split())
+            self._snippet_active = False
+        elif tag == "li" and self._in_result:
+            self._finish()
+
+    def handle_data(self, data: str) -> None:
+        if self._title_active or self._snippet_active:
+            self._buffer.append(data)
+
+    def _finish(self) -> None:
+        if self._current_url and self._current_title:
+            self.results.append(
+                WebResult(
+                    title=self._current_title[:240],
+                    url=self._current_url,
+                    snippet=self._current_snippet[:600],
+                )
+            )
+        self._in_result = False
+        self._title_active = False
+        self._snippet_active = False
+        self._buffer = []
+        self._current_url = None
+        self._current_title = ""
+        self._current_snippet = ""
+
+
 class WebSearch:
     """Thread-safe, bounded web search with a short-lived result cache."""
 
@@ -115,31 +192,42 @@ class WebSearch:
                 response["cached"] = True
                 return response
 
-        url = SEARCH_URL + "?" + parse.urlencode({"q": value})
-        req = request.Request(
-            url,
-            headers={
-                "User-Agent": _USER_AGENT,
-                "Accept": "text/html,application/xhtml+xml",
-                "Accept-Language": "en-US,en;q=0.9",
-            },
-        )
-        with request.urlopen(req, timeout=float(timeout_s)) as response:
-            body = response.read(1_500_000).decode("utf-8", errors="replace")
-        parser = _DuckParser()
-        parser.feed(body)
         results: list[WebResult] = []
+        provider = "DuckDuckGo HTML"
         seen: set[str] = set()
-        for result in parser.results:
-            if result.url in seen:
+        for search_url, parser_type, label in (
+            (SEARCH_URL, _DuckParser, "DuckDuckGo HTML"),
+            (FALLBACK_SEARCH_URL, _BingParser, "Bing HTML fallback"),
+        ):
+            url = search_url + "?" + parse.urlencode({"q": value})
+            req = request.Request(
+                url,
+                headers={
+                    "User-Agent": _USER_AGENT,
+                    "Accept": "text/html,application/xhtml+xml",
+                    "Accept-Language": "en-US,en;q=0.9",
+                },
+            )
+            try:
+                with request.urlopen(req, timeout=float(timeout_s)) as response:
+                    body = response.read(1_500_000).decode("utf-8", errors="replace")
+            except OSError:
                 continue
-            seen.add(result.url)
-            results.append(result)
-            if len(results) >= limit:
+            parser = parser_type()
+            parser.feed(body)
+            for result in parser.results:
+                if result.url in seen:
+                    continue
+                seen.add(result.url)
+                results.append(result)
+                if len(results) >= limit:
+                    break
+            if results:
+                provider = label
                 break
         payload = {
             "ok": True,
-            "provider": "DuckDuckGo HTML",
+            "provider": provider,
             "query": value,
             "retrieved_at": _now(),
             "cached": False,
