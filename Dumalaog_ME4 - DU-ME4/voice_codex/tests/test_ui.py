@@ -10,6 +10,7 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "/api/tasks" in DUME_INDEX_HTML
     assert "/api/speech" in DUME_INDEX_HTML
     assert "speakResponse" in DUME_INDEX_HTML
+    assert "if (becameCompleted) speakResponse" not in DUME_INDEX_HTML
     assert "RAG tuned" not in DUME_INDEX_HTML
     assert "rag:true" in DUME_INDEX_HTML
     assert "panel-resizer" in DUME_INDEX_HTML

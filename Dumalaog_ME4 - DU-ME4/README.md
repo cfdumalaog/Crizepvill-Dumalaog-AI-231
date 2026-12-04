@@ -1,6 +1,6 @@
-# ME4_DU-ME4
+# Dumalaog_ME4 - DU-ME4
 
-ME4_DU-ME4 (DU-ME 4) is a workstation-first conversational voice and text
+Dumalaog_ME4 - DU-ME4 (DU-ME 4) is a workstation-first conversational voice and text
 agent built for the ME4 project. It combines a responsive web workspace with Qwen-compatible
 model services and a retrieval-aware task runner.
 
@@ -37,7 +37,7 @@ Use the shared workspace environment:
 
     Set-Location 'C:\Users\danda\Desktop\MEng AI Notebooks\AI 222 231'
     & '.\.venv\Scripts\Activate.ps1'
-    Set-Location 'AI 231\ME4\ME4_DU-ME4'
+    Set-Location 'AI 231\Dumalaog_ME4 - DU-ME4'
     python -m voice_codex.web --host 127.0.0.1 --port 8130
 
 Open http://127.0.0.1:8130/.
