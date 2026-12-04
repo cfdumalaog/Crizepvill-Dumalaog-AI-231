@@ -10,10 +10,29 @@ param(
 )
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$workspaceRoot = (Resolve-Path (Join-Path $repoRoot '..\..\..')).Path
-$python = Join-Path $workspaceRoot '.venv\Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $python)) {
-    throw "Shared workspace Python was not found at $python"
+$workspaceCandidates = @(
+    $repoRoot,
+    (Join-Path $repoRoot '..'),
+    (Join-Path $repoRoot '..\..'),
+    (Join-Path $repoRoot '..\..\..'),
+    (Join-Path $repoRoot '..\..\..\..')
+) | ForEach-Object {
+    try { (Resolve-Path -LiteralPath $_ -ErrorAction Stop).Path } catch { }
+} | Select-Object -Unique
+$workspaceRoot = $null
+$python = $null
+foreach ($candidate in $workspaceCandidates) {
+    $candidatePython = Join-Path $candidate '.venv\Scripts\python.exe'
+    if (Test-Path -LiteralPath $candidatePython -PathType Leaf) {
+        $workspaceRoot = $candidate
+        $python = $candidatePython
+        break
+    }
+}
+if ($null -eq $python) {
+    $workspaceRoot = $repoRoot
+    $python = Join-Path $workspaceRoot '.venv\Scripts\python.exe'
+    throw "Python environment was not found. Create .venv in the clone, its parent, or the shared workspace, then install sdk/python. Expected $python"
 }
 
 function Get-SecretLineValue {
@@ -32,10 +51,27 @@ function Get-SecretLineValue {
     return $null
 }
 
-$me4SecretFile = Join-Path $workspaceRoot 'AI 231\secrets.txt'
+$secretCandidates = @()
+if (-not [string]::IsNullOrWhiteSpace($QwenTextSecretFile)) {
+    $secretCandidates += $QwenTextSecretFile
+}
+if (-not [string]::IsNullOrWhiteSpace($QwenInstructSecretFile)) {
+    $secretCandidates += $QwenInstructSecretFile
+}
+$secretCandidates += @(
+    (Join-Path $repoRoot 'secrets.txt'),
+    (Join-Path $workspaceRoot 'secrets.txt'),
+    (Join-Path $workspaceRoot 'AI 231\secrets.txt')
+)
+$me4SecretFile = $secretCandidates |
+    Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+    Select-Object -First 1
 $me4SecretLines = if (Test-Path -LiteralPath $me4SecretFile -PathType Leaf) {
     [IO.File]::ReadAllLines($me4SecretFile)
 } else { @() }
+if ([string]::IsNullOrWhiteSpace($QwenTextSecretFile) -and -not [string]::IsNullOrWhiteSpace($me4SecretFile)) {
+    $QwenTextSecretFile = $me4SecretFile
+}
 
 # Prefer an explicit binary, then discover the installed native Codex package
 # used by the desktop environment. The Python SDK needs an executable path;
@@ -49,9 +85,10 @@ if ([string]::IsNullOrWhiteSpace($env:CODEX_BIN)) {
         $installed = Join-Path $env:APPDATA 'npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe'
         if (Test-Path -LiteralPath $installed -PathType Leaf) {
             $env:CODEX_BIN = $installed
-        } else {
-            throw 'Codex binary was not found. Set CODEX_BIN to a compatible Codex executable.'
         }
+        # If no native executable is on PATH, leave CODEX_BIN unset. The
+        # editable sdk/python install provides the pinned runtime package and
+        # the Python SDK can resolve its bundled executable.
     }
 }
 
@@ -110,11 +147,11 @@ if ($null -eq $llmKey) {
     }
     if (Test-Path -LiteralPath $QwenTextSecretFile -PathType Leaf) {
         $textSecretLines = [IO.File]::ReadAllLines($QwenTextSecretFile)
-        $llmKey = Get-SecretLineValue $textSecretLines '(?i)^\s*Qwen\s*3\.6.*?:.*?(?<value>\S+)\s*$'
+        $llmKey = Get-SecretLineValue $textSecretLines '(?i)^\s*Qwen\s*3\.(?:6|8).*?:.*?(?<value>\S+)\s*$'
     }
 }
 if ($null -eq $llmKey -and $me4SecretLines.Count -gt 0) {
-    $llmKey = Get-SecretLineValue $me4SecretLines '(?i)^\s*Qwen\s*3\.6.*?:.*?(?<value>\S+)\s*$'
+    $llmKey = Get-SecretLineValue $me4SecretLines '(?i)^\s*Qwen\s*3\.(?:6|8).*?:.*?(?<value>\S+)\s*$'
 }
 foreach ($scope in 'Process', 'User', 'Machine') {
     if ($null -eq $llmKey) {
@@ -144,7 +181,11 @@ $audioKey = $env:QWEN_INSTRUCT_API_KEY
 if ([string]::IsNullOrWhiteSpace($audioKey)) { $audioKey = $env:QWEN_ASR_API_KEY }
 if ([string]::IsNullOrWhiteSpace($audioKey)) { $audioKey = $env:QWEN_TTS_API_KEY }
 if ([string]::IsNullOrWhiteSpace($QwenInstructSecretFile)) {
-    $QwenInstructSecretFile = Join-Path $workspaceRoot 'Secrets New ME3 Model Qwen Instruct.txt'
+    $QwenInstructSecretFile = if (-not [string]::IsNullOrWhiteSpace($QwenTextSecretFile)) {
+        $QwenTextSecretFile
+    } else {
+        Join-Path $workspaceRoot 'Secrets New ME3 Model Qwen Instruct.txt'
+    }
 }
 if ([string]::IsNullOrWhiteSpace($audioKey) -and (Test-Path -LiteralPath $QwenInstructSecretFile -PathType Leaf)) {
     $protectedLines = [IO.File]::ReadAllLines($QwenInstructSecretFile)

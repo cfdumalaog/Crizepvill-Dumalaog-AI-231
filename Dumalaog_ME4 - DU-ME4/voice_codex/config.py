@@ -18,7 +18,7 @@ class VoiceConfig:
     repo_root: Path
     codex_home: Path
     workspace_root: Path | None = None
-    codex_bin: str = "codex"
+    codex_bin: str | None = None
     model: str = "Qwen/Qwen3.8-27B"
     model_provider: str = "vllm"
     vllm_base_url: str = "http://202.92.159.240:8000/v1"
@@ -60,7 +60,7 @@ class VoiceConfig:
         return cls(
             repo_root=root,
             codex_home=codex_home,
-            codex_bin=os.getenv("CODEX_BIN", "codex"),
+            codex_bin=os.getenv("CODEX_BIN") or None,
             model=os.getenv("CODEX_MODEL", "Qwen/Qwen3.8-27B"),
             model_provider=os.getenv("CODEX_MODEL_PROVIDER", "vllm"),
             vllm_base_url=os.getenv("VLLM_BASE_URL", "http://202.92.159.240:8000/v1"),
