@@ -32,7 +32,7 @@ function Get-SecretLineValue {
     return $null
 }
 
-$me4SecretFile = Join-Path $workspaceRoot 'AI 231\ME4\Dumalaog_ME3 - Voice Duplex\secrets.txt'
+$me4SecretFile = Join-Path $workspaceRoot 'AI 231\secrets.txt'
 $me4SecretLines = if (Test-Path -LiteralPath $me4SecretFile -PathType Leaf) {
     [IO.File]::ReadAllLines($me4SecretFile)
 } else { @() }
@@ -96,7 +96,7 @@ $env:ME4_ASR_FALLBACK_API_KEY_ENV = if ([string]::IsNullOrWhiteSpace($env:ME4_AS
     'OPENAI_API_KEY'
 } else { $env:ME4_ASR_FALLBACK_API_KEY_ENV }
 
-# Resolve the LLM key from an explicit Qwen3.6 process credential, the
+# Resolve the LLM key from an explicit Qwen3.8 process credential, the
 # protected Qwen handoff file, or the existing user-scoped DPAPI helper. It
 # remains in this PowerShell process and is inherited by the Python child in
 # memory only.
@@ -106,7 +106,7 @@ if (-not [string]::IsNullOrWhiteSpace($env:QWEN_TEXT_API_KEY)) {
 }
 if ($null -eq $llmKey) {
     if ([string]::IsNullOrWhiteSpace($QwenTextSecretFile)) {
-        $QwenTextSecretFile = Join-Path $workspaceRoot 'AI 231\ME4\Dumalaog_ME3 - Voice Duplex\secrets.txt'
+        $QwenTextSecretFile = Join-Path $workspaceRoot 'AI 231\secrets.txt'
     }
     if (Test-Path -LiteralPath $QwenTextSecretFile -PathType Leaf) {
         $textSecretLines = [IO.File]::ReadAllLines($QwenTextSecretFile)
@@ -165,7 +165,7 @@ if (-not [string]::IsNullOrWhiteSpace($audioKey)) {
 $githubToken = $env:GITHUB_TOKEN
 if ([string]::IsNullOrWhiteSpace($githubToken)) { $githubToken = $env:GH_TOKEN }
 if ([string]::IsNullOrWhiteSpace($QwenTextSecretFile)) {
-    $QwenTextSecretFile = Join-Path $workspaceRoot 'AI 231\ME4\Dumalaog_ME3 - Voice Duplex\secrets.txt'
+    $QwenTextSecretFile = Join-Path $workspaceRoot 'AI 231\secrets.txt'
 }
 if ([string]::IsNullOrWhiteSpace($githubToken) -and (Test-Path -LiteralPath $QwenTextSecretFile -PathType Leaf)) {
     $githubSecretLines = [IO.File]::ReadAllLines($QwenTextSecretFile)

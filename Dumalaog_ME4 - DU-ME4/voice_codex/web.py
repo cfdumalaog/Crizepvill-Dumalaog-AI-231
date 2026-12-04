@@ -1015,7 +1015,7 @@ INDEX_HTML = r'''<!doctype html>
     <section class="workspace">
       <header class="topbar">
         <div class="breadcrumbs"><button class="icon-button mobile-menu" id="menu" aria-label="Open navigation">☰</button><span>ME4</span><span>/</span><strong>Qwen Voice</strong></div>
-        <div class="model-pill"><span class="model-dot"></span><span>Qwen3.6 · vLLM</span><span id="health">checking</span></div>
+        <div class="model-pill"><span class="model-dot"></span><span>Qwen3.8 · vLLM</span><span id="health">checking</span></div>
       </header>
       <div class="content">
         <section id="conversation" aria-live="polite">

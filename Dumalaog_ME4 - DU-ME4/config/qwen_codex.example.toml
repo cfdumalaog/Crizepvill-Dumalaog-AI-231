@@ -1,0 +1,14 @@
+model = "Qwen/Qwen3.8-27B"
+model_provider = "vllm"
+
+[model_providers.vllm]
+name = "Qwen 3.8 through vLLM"
+base_url = "http://202.92.159.240:8000/v1"
+wire_api = "responses"
+
+[model_providers.vllm.auth]
+command = "powershell.exe"
+args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "scripts/Get-ProtectedVllmApiKey.ps1"]
+timeout_ms = 5000
+refresh_interval_ms = 0
+

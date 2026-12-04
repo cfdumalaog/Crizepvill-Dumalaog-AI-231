@@ -9,7 +9,7 @@ from pathlib import Path
 class VoiceConfig:
     """Configuration for the Codex voice adapter.
 
-    The Qwen 3.6 text model is the Codex model provider. ASR and TTS are kept
+    The Qwen 3.8 text model is the active vLLM provider. ASR and TTS are kept
     as separate OpenAI-compatible seams because the text model is not an audio
     model. The defaults point at the existing Qwen services; environment
     variables can override them for a local vLLM stack or a Pi tunnel.
@@ -19,7 +19,7 @@ class VoiceConfig:
     codex_home: Path
     workspace_root: Path | None = None
     codex_bin: str = "codex"
-    model: str = "Qwen/Qwen3.6-27B"
+    model: str = "Qwen/Qwen3.8-27B"
     model_provider: str = "vllm"
     vllm_base_url: str = "http://202.92.159.240:8000/v1"
     vllm_api_key_env: str = "VLLM_API_KEY"
@@ -61,7 +61,7 @@ class VoiceConfig:
             repo_root=root,
             codex_home=codex_home,
             codex_bin=os.getenv("CODEX_BIN", "codex"),
-            model=os.getenv("CODEX_MODEL", "Qwen/Qwen3.6-27B"),
+            model=os.getenv("CODEX_MODEL", "Qwen/Qwen3.8-27B"),
             model_provider=os.getenv("CODEX_MODEL_PROVIDER", "vllm"),
             vllm_base_url=os.getenv("VLLM_BASE_URL", "http://202.92.159.240:8000/v1"),
             vllm_api_key_env=os.getenv("VLLM_API_KEY_ENV", "VLLM_API_KEY"),
@@ -118,7 +118,7 @@ class VoiceConfig:
         if not template.exists():
             template = Path(__file__).resolve().parents[1] / "config" / "qwen_codex.example.toml"
         text = template.read_text(encoding="utf-8")
-        text = text.replace('model = "Qwen/Qwen3.6-27B"', f'model = "{self.model}"')
+        text = text.replace('model = "Qwen/Qwen3.8-27B"', f'model = "{self.model}"')
         text = text.replace(
             'base_url = "http://202.92.159.240:8000/v1"',
             f'base_url = "{self.vllm_base_url}"',

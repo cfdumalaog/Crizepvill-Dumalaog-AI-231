@@ -5,7 +5,7 @@ from voice_codex.config import VoiceConfig
 
 def test_config_defaults_keep_qwen_text_on_responses_api(tmp_path: Path) -> None:
     config = VoiceConfig.from_environment(tmp_path)
-    assert config.model == "Qwen/Qwen3.6-27B"
+    assert config.model == "Qwen/Qwen3.8-27B"
     assert config.model_provider == "vllm"
     assert config.vllm_base_url == "http://202.92.159.240:8000/v1"
     assert config.asr_base_url == "http://10.153.60.233:8000/v1"
@@ -21,7 +21,7 @@ def test_config_defaults_keep_qwen_text_on_responses_api(tmp_path: Path) -> None
     assert config.tts_voice == "aiden"
     config_path = config.ensure_codex_home()
     text = config_path.read_text(encoding="utf-8")
-    assert 'model = "Qwen/Qwen3.6-27B"' in text
+    assert 'model = "Qwen/Qwen3.8-27B"' in text
     assert 'base_url = "http://202.92.159.240:8000/v1"' in text
     assert "Get-ProtectedVllmApiKey.ps1" in text
     assert 'wire_api = "responses"' in text
