@@ -10,7 +10,10 @@ class VadConfig:
     sample_rate: int = 16_000
     frame_ms: int = 20
     start_rms: float = 500.0
-    stop_rms: float = 260.0
+    # Fifine's Pi capture has a measured idle floor around RMS 300. Keep the
+    # default endpoint above that floor so a spoken turn can finish after the
+    # user stops talking instead of remaining active forever.
+    stop_rms: float = 360.0
     end_silence_ms: int = 3000
     min_speech_ms: int = 120
 

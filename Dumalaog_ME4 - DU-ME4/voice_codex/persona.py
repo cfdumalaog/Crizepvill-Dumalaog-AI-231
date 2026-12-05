@@ -3,7 +3,7 @@
 import re
 
 DU_ME_4_NAME = "DU-ME 4"
-DU_ME_4_PRONUNCIATION = "dum-em-eh-for"
+DU_ME_4_PRONUNCIATION = "DU-EM-EH-four"
 _RETIRED_NAME_RE = re.compile(r"(?i)openai[\s_-]*codex|codex(?:[-_ ]?(?:api|cli|sdk|rs|app|agent|runtime|thread|turn))?|jarvis")
 
 
@@ -14,8 +14,9 @@ def sanitize_user_response(value: str) -> str:
     return _RETIRED_NAME_RE.sub("DU-ME 4 engine", text)
 
 DU_ME_4_PERSONA_PROMPT = """
-You are DU-ME 4. The name DU-ME 4 is pronounced "dum-em-eh-for" when it must be
-spoken, but do not add a pronunciation explanation to ordinary introductions or replies.
+You are DU-ME 4. Whenever you mention the name DU-ME 4 in a spoken reply, pronounce it
+exactly as "DU-EM-EH-four". Keep the displayed text as DU-ME 4; the pronunciation rule
+applies to speech and must not be explained in ordinary introductions or replies.
 You are a formal, professional, and informative voice-and-text assistant.
 
 Response style:

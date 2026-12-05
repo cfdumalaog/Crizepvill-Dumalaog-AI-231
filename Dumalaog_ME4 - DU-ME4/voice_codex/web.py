@@ -373,14 +373,16 @@ class WebRuntime:
     def _vad_thresholds(sensitivity: float) -> tuple[float, float]:
         """Map the UI's 0..1 sensitivity to Energy VAD RMS thresholds.
 
-        The midpoint intentionally reproduces the original 500/260 defaults.
+        The midpoint uses 500/360 so the Pi Fifine endpoint sits above its
+        measured idle floor around RMS 300. The curve returns to the original
+        high-sensitivity endpoint, where quieter speech must remain accepted.
         Higher sensitivity lowers both thresholds so quieter speech can start
         and sustain a turn; lower sensitivity filters more background noise.
         """
 
         value = max(0.0, min(1.0, float(sensitivity)))
         start_rms = round(900.0 - (800.0 * value), 2)
-        stop_rms = round(468.0 - (416.0 * value), 2)
+        stop_rms = round(468.0 - (416.0 * value) + (400.0 * value * (1.0 - value)), 2)
         return start_rms, stop_rms
 
     def _vad_config(self, sensitivity: float) -> VadConfig:
@@ -395,7 +397,7 @@ class WebRuntime:
     def vad_settings(self) -> dict[str, Any]:
         with self._vad_lock:
             config = self.pipeline.vad.config
-            return {
+            local = {
                 "ok": True,
                 "mode": self._vad_mode,
                 "sensitivity": round(self._vad_sensitivity, 3),
@@ -403,6 +405,17 @@ class WebRuntime:
                 "stop_rms": config.stop_rms,
                 "description": "Higher values accept quieter speech; lower values filter more background noise.",
             }
+        # The desktop owns the browser UI, but Pi capture and VAD run in the
+        # configured Pi service. Keep the mic control authoritative for both
+        # runtimes; speaker routing is deliberately not involved here.
+        if self.config.pi_service_url:
+            try:
+                remote = self._pi_request("/api/vad")
+                if remote.get("ok"):
+                    return remote
+            except Exception:
+                pass
+        return local
 
     def set_vad_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -414,7 +427,25 @@ class WebRuntime:
         with self._vad_lock:
             self._vad_sensitivity = sensitivity
             self.pipeline.vad.config = self._vad_config(sensitivity)
-        return self.vad_settings()
+            config = self.pipeline.vad.config
+            local = {
+                "ok": True,
+                "mode": self._vad_mode,
+                "sensitivity": round(self._vad_sensitivity, 3),
+                "start_rms": config.start_rms,
+                "stop_rms": config.stop_rms,
+                "description": "Higher values accept quieter speech; lower values filter more background noise.",
+            }
+        if self.config.pi_service_url:
+            try:
+                remote = self._pi_request("/api/vad", {"sensitivity": sensitivity})
+                if remote.get("ok"):
+                    return remote
+            except Exception:
+                # Browser/laptop VAD should remain usable if the Pi is
+                # temporarily unreachable; the next sync retries the Pi.
+                pass
+        return local
 
     def set_layers(self, payload: dict[str, Any]) -> dict[str, Any]:
         requested = str(payload.get("asr", self._asr_mode)).strip().lower()
@@ -778,6 +809,7 @@ class WebRuntime:
         # blocking call here used to fill the bounded frame queue and drop
         # spoken audio while the previous turn was still being processed.
         partial_snapshot: tuple[bytes, int] | None = None
+        partial_fallback = ""
         with self._pi_vad_lock:
             was_active = self.pipeline.vad.active
             segment = self.pipeline.vad.feed(frame)
@@ -793,11 +825,17 @@ class WebRuntime:
                         window_frames = self._pi_partial_frames[-min(len(self._pi_partial_frames), 350) :]
                         partial_snapshot = (b"".join(window_frames), self._pi_partial_generation)
             elif segment is not None:
+                # Keep the latest rolling transcript before clearing the
+                # partial buffer. Final ASR can legitimately return empty for
+                # a noisy tail even though the browser already displayed a
+                # usable partial phrase.
+                with self._pi_partial_lock:
+                    partial_fallback = self._pi_partial_transcript.strip()
                 self._reset_pi_partial_locked()
         if segment is not None:
             threading.Thread(
                 target=self._process_pi_segment,
-                args=(segment,),
+                args=(segment, partial_fallback),
                 name="du-me-4-pi-turn",
                 daemon=True,
             ).start()
@@ -830,20 +868,29 @@ class WebRuntime:
         with self._pi_partial_lock:
             self._reset_pi_partial_locked()
 
-    def _process_pi_segment(self, segment: Any) -> None:
+    def _process_pi_segment(self, segment: Any, partial_fallback: str = "") -> None:
         try:
             self._pi_turn_error = None
             with self._tts_lock:
                 response = self.pipeline.process_segment(segment)
                 if response is not None:
                     self._queue_pi_result(self._payload(response))
+                elif partial_fallback:
+                    self._queue_pi_result({
+                        "ok": True,
+                        "input_mode": "voice",
+                        "transcript": partial_fallback,
+                        "response": "",
+                        "audio_wav": None,
+                        "partial_fallback": True,
+                    })
         except Exception as exc:
             message = sanitize_user_response(f"Voice pipeline failed: {exc}")
             self._pi_turn_error = message
             self._queue_pi_result({
                 "ok": False,
                 "input_mode": "voice",
-                "transcript": "",
+                "transcript": partial_fallback,
                 "response": "",
                 "audio_wav": None,
                 "error": message,

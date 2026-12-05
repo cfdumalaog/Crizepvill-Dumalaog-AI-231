@@ -1,4 +1,9 @@
-from voice_codex.persona import sanitize_user_response
+from voice_codex.persona import DU_ME_4_PERSONA_PROMPT, DU_ME_4_PRONUNCIATION, sanitize_user_response
+
+
+def test_du_me_4_spoken_pronunciation_is_explicit() -> None:
+    assert DU_ME_4_PRONUNCIATION == "DU-EM-EH-four"
+    assert '"DU-EM-EH-four"' in DU_ME_4_PERSONA_PROMPT
 
 
 def test_user_response_removes_retired_implementation_names() -> None:

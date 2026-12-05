@@ -124,6 +124,17 @@ def test_du_me_4_ui_has_dynamic_hud_chat_and_background_activity_surface() -> No
     assert "face_model" not in DUME_INDEX_HTML
     assert "Transcribing voice turn" in DUME_INDEX_HTML
     assert "submitted latest partial transcript" in DUME_INDEX_HTML
+    assert "async function submitTranscript(text)" in DUME_INDEX_HTML
+    assert "prompt.value=value;resizePrompt();await new Promise(resolve=>requestAnimationFrame(resolve));return sendText(value)" in DUME_INDEX_HTML
+    assert "await submitTranscript(result.transcript)" in DUME_INDEX_HTML
+    assert "addMessage('user', result.transcript" not in DUME_INDEX_HTML
+    assert "if (result.response && !transcriptSubmitted && !piTranscriptSubmitted)" in DUME_INDEX_HTML
+    assert "if (latestPartial) { piPendingTranscript = latestPartial; setLiveTranscript(latestPartial); }" in DUME_INDEX_HTML
+    assert "piLastVadActive" in DUME_INDEX_HTML
+    assert "piPendingTranscript" in DUME_INDEX_HTML
+    assert "piLastVadActive && !stateVadActive" in DUME_INDEX_HTML
+    assert "await submitTranscript(fallback)" in DUME_INDEX_HTML
+    assert "!piTranscriptSubmitted" in DUME_INDEX_HTML
     assert "No usable microphone signal" in DUME_INDEX_HTML
     assert "lastVoiceErrorAt" in DUME_INDEX_HTML
     assert "browserVadSilenceMs = 3000" in DUME_INDEX_HTML

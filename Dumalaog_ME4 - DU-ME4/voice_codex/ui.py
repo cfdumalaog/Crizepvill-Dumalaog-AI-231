@@ -372,6 +372,7 @@ DUME_INDEX_HTML = r'''<!doctype html>
     workspaceOverlay.addEventListener('click', event => { if (event.target === workspaceOverlay) closeWorkspace(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !workspaceOverlay.hidden) closeWorkspace(); });
     async function sendText(text){const value=text.trim();if(!value)return;const submittedAt=new Date().toISOString();addMessage('user',value,null,null,submittedAt);prompt.value='';resizePrompt();setHud('THINKING');status.textContent='Submitting to DU-ME 4…';try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,rag:true})});const data=await response.json();if(!data.ok)throw new Error(data.error||'Request failed');upsertTask(data.task);status.textContent='';}catch(error){addError(error.message);status.textContent='Request failed';}finally{prompt.focus();}}
+    async function submitTranscript(text){const value=String(text||'').trim();if(!value)return;prompt.value=value;resizePrompt();await new Promise(resolve=>requestAnimationFrame(resolve));return sendText(value);}
     form.addEventListener('submit',event=>{event.preventDefault();sendText(prompt.value);}); prompt.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();form.requestSubmit();}}); prompt.addEventListener('input',resizePrompt); function resizePrompt(){prompt.style.height='auto';prompt.style.height=`${Math.min(prompt.scrollHeight,115)}px`;}
     document.querySelectorAll('.prompt-card').forEach(card=>card.addEventListener('click',()=>{prompt.value=card.dataset.prompt;resizePrompt();prompt.focus();}));
     document.getElementById('new-chat').addEventListener('click',async()=>{try{await fetch('/api/reset',{method:'POST',headers:{'Content-Length':'0'}});}catch(_){ }window.location.reload();});
@@ -563,7 +564,7 @@ DUME_INDEX_HTML = r'''<!doctype html>
     // The browser microphone and the Pi microphone are separate input paths.
     // Browser input is captured locally and uploaded as one turn; Pi input is
     // captured by the service and polled as completed VAD/ASR turns.
-    let piMicActive = false; let piMicPolling = false; let lastVoiceError = ''; let lastVoiceErrorAt = 0;
+    let piMicActive = false; let piMicPolling = false; let lastVoiceError = ''; let lastVoiceErrorAt = 0; let piLastVadActive = false; let piPendingTranscript = ''; let piTranscriptSubmitted = false;
     let browserSpeechStarted = false; let browserSilenceMs = 0; let browserNoiseFloor = 0.006;
     let browserPreRoll = []; let browserTurnQueue = []; let browserTurnBusy = false; let browserTurnAbort = null; let browserVoiceGeneration = 0;
     let browserPartialBusy = false; let browserPartialAbort = null; let browserPartialLastMs = 0; let browserSpeechTurnId = 0; let browserLatestPartialTranscript = '';
@@ -652,7 +653,7 @@ DUME_INDEX_HTML = r'''<!doctype html>
       stopPlayback(); const selected = String(micSelect.value || ''); const device = selected === 'pi:default' ? null : selected.slice(3);
       const response = await fetch('/api/pi-mic/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device})});
       const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Pi microphone could not start');
-      setLiveTranscript(''); piMicActive = true; recording = true; setMicrophoneControl(false); record.classList.add('recording'); setHud('LISTENING'); status.textContent = 'Listening on Pi microphone…';
+      setLiveTranscript(''); piLastVadActive = false; piPendingTranscript = ''; piTranscriptSubmitted = false; piMicActive = true; recording = true; setMicrophoneControl(false); record.classList.add('recording'); setHud('LISTENING'); status.textContent = 'Listening on Pi microphone…';
     }
     function setLiveTranscript(text) { if (!liveTranscript) return; const value = String(text || '').trim(); liveTranscript.hidden = !value; liveTranscript.textContent = value ? 'Live transcript · ' + value : ''; }
     function resetBrowserVad(clearPartial) { browserSpeechTurnId += 1; browserSpeechStarted = false; browserSilenceMs = 0; browserNoiseFloor = 0.006; browserPreRoll = []; audioChunks = []; browserPartialLastMs = 0; if (clearPartial !== false) { browserLatestPartialTranscript = ''; setLiveTranscript(''); } }
@@ -685,14 +686,14 @@ DUME_INDEX_HTML = r'''<!doctype html>
             // finish work that was already in flight, but a stale turn must
             // never become a new chat message or start delayed TTS playback.
             if (turn.generation !== browserVoiceGeneration) continue;
-            if (data.transcript) { setLiveTranscript(''); await sendText(data.transcript); }
+            if (data.transcript) { setLiveTranscript(''); await submitTranscript(data.transcript); }
             if (data.voice_diagnostic?.reason === 'near_silence') status.textContent = 'No usable microphone signal · check the selected microphone';
             else if (!data.transcript) status.textContent = 'No speech detected';
           } catch (error) {
             if (turn.generation === browserVoiceGeneration) {
               if (timedOut && turn.partialTranscript) {
                 setLiveTranscript('');
-                await sendText(turn.partialTranscript);
+                await submitTranscript(turn.partialTranscript);
                 status.textContent = 'Voice transcription timed out · submitted latest partial transcript';
               } else {
                 const message = timedOut ? `Voice transcription timed out after ${Math.round(browserVoiceRequestTimeoutMs / 1000)}s` : error.message;
@@ -747,15 +748,26 @@ DUME_INDEX_HTML = r'''<!doctype html>
     async function pollPiMicResult() {
       if (piMicPolling) return; piMicPolling = true;
       try {
-        const response = await fetch('/api/pi-mic/result'); const data = await response.json();
-        if (data.result) { const result = data.result; if (result.error) { if (result.error !== lastVoiceError) { addError(result.error); lastVoiceError = result.error; lastVoiceErrorAt = Date.now(); } status.textContent = 'Voice transcription failed — still listening'; } if (result.transcript) { setLiveTranscript(''); lastVoiceError = ''; lastVoiceErrorAt = 0; addMessage('user', result.transcript, null, null, new Date().toISOString()); } if (result.response) { addMessage('assistant', result.response, null, null, new Date().toISOString()); await playAudio(result.audio_wav); } }
+        const response = await fetch('/api/pi-mic/result'); const data = await response.json(); let transcriptSubmitted = false;
+        if (data.result) {
+          const result = data.result;
+          if (result.error) { if (result.error !== lastVoiceError) { addError(result.error); lastVoiceError = result.error; lastVoiceErrorAt = Date.now(); } status.textContent = 'Voice transcription failed — still listening'; }
+          if (result.transcript) {
+            transcriptSubmitted = true;
+            if (!piTranscriptSubmitted) { setLiveTranscript(''); lastVoiceError = ''; lastVoiceErrorAt = 0; await submitTranscript(result.transcript); piTranscriptSubmitted = true; piPendingTranscript = ''; }
+          }
+          if (result.response && !transcriptSubmitted && !piTranscriptSubmitted) { addMessage('assistant', result.response, null, null, new Date().toISOString()); await playAudio(result.audio_wav); }
+        }
         const stateResponse = await fetch('/api/pi-mic/state'); const stateData = await stateResponse.json();
-        const state = stateData.state || {}; const rms = Number(state.last_rms || 0); const peak = Number(state.last_peak || 0); updateInputLevel(Math.max(Math.min(1, Math.max(0, rms - 80) / 2400), Math.min(1, peak / 12000)), rms / 32768);
-        if (piMicActive && state.partial_transcript) setLiveTranscript(state.partial_transcript); else if (!piMicActive && !state.vad_active) setLiveTranscript('');
-        if (currentAudio && state.vad_active) stopPlayback('Playback interrupted by microphone activity');
+        const state = stateData.state || {}; const stateVadActive = Boolean(state.vad_active); const latestPartial = String(state.partial_transcript || '').trim(); const rms = Number(state.last_rms || 0); const peak = Number(state.last_peak || 0); updateInputLevel(Math.max(Math.min(1, Math.max(0, rms - 80) / 2400), Math.min(1, peak / 12000)), rms / 32768);
+        if (stateVadActive && !piLastVadActive) { piPendingTranscript = ''; piTranscriptSubmitted = false; }
+        if (latestPartial) { piPendingTranscript = latestPartial; setLiveTranscript(latestPartial); } else if (piMicActive || !stateVadActive) setLiveTranscript('');
+        if (!transcriptSubmitted && piLastVadActive && !stateVadActive && piPendingTranscript && !piTranscriptSubmitted) { const fallback = piPendingTranscript; piPendingTranscript = ''; piTranscriptSubmitted = true; setLiveTranscript(''); await submitTranscript(fallback); }
+        piLastVadActive = stateVadActive;
+        if (currentAudio && stateVadActive) stopPlayback('Playback interrupted by microphone activity');
         if (state.error) { status.textContent = 'Pi microphone error: ' + state.error; setHud('OFFLINE'); }
         else if (state.turn_error) { status.textContent = 'Voice turn error: ' + state.turn_error + (piMicActive ? ' · still listening' : ''); setHud(piMicActive ? 'LISTENING' : 'OFFLINE'); }
-        else if (piMicActive && state.running) { status.textContent = (state.vad_active ? 'Speech detected · ' : 'Pi microphone active · ') + Number(state.captured_frames || 0) + ' frames · RMS ' + rms.toFixed(0); }
+        else if (piMicActive && state.running) { status.textContent = (stateVadActive ? 'Speech detected · ' : 'Pi microphone active · ') + Number(state.captured_frames || 0) + ' frames · RMS ' + rms.toFixed(0); }
       } catch (error) { if (piMicActive) status.textContent = 'Pi microphone connection failed: ' + error.message; }
       finally { piMicPolling = false; }
     }

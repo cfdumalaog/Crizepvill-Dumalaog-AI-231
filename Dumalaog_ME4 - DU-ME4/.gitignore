@@ -97,3 +97,8 @@ __pycache__/
 # Local runtime state and provider-specific configuration.
 runtime/codex-home/
 secrets.txt
+
+# User-supplied reference corpus and generated evaluation output.
+data/dropzone/
+data/extracted/
+runs/

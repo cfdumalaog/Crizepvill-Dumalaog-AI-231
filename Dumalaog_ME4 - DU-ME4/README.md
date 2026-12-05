@@ -32,14 +32,19 @@ The browser workspace provides:
   activity is detected;
 - live public-market lookup with source links.
 
-Moonshine is an optional on-device ASR layer. Install it into the shared
-environment (or the Pi service environment) with:
+Moonshine is an optional on-device ASR layer. Gemini is also available as an
+explicit cloud ASR choice using the protected `GEMINI_API_KEY`. Install
+Moonshine into the shared environment (or the Pi service environment) with:
 
     python -m pip install -r voice_codex/requirements-optional.txt
 
 Then select `Moonshine tiny streaming (local)` in Model layers. Its speech
 model is downloaded lazily into the configured local cache on the first turn;
-the existing ASR default is unchanged.
+the existing ASR default is unchanged. Gemini can be configured before launch
+with `ME4_ASR_MODE=gemini`; its default model is
+`gemini-3.5-flash-lite`, and it sends the WAV audio through Gemini's
+`generateContent` endpoint. Selecting Gemini does not create an automatic
+fallback chain.
 
 ## Fresh clone setup
 
@@ -92,6 +97,7 @@ different, set the process variables through a protected shell mechanism:
     $env:VLLM_API_KEY = "<text-provider-key>"
     $env:QWEN_TEXT_API_KEY = $env:VLLM_API_KEY
     $env:QWEN_INSTRUCT_API_KEY = "<audio-provider-key>"
+    $env:GEMINI_API_KEY = "<gemini-api-key>"
 
 The placeholder values above are not valid credentials. Do not commit a
 populated .env or secrets.txt file.
@@ -111,9 +117,27 @@ vLLM service is different:
     $env:QWEN_ASR_BASE_URL = "http://your-audio-host:8000/v1"
     $env:QWEN_TTS_BASE_URL = "http://your-audio-host:8001/v1"
     $env:CODEX_MODEL = "Qwen/Qwen3.8-27B"
+    $env:ME4_ASR_MODE = "gemini"
+    $env:ME4_GEMINI_ASR_MODEL = "gemini-3.5-flash-lite"
 
 The current defaults use HTTP and are not transport-secure. Use an
 administrator-provided HTTPS endpoint when one is available.
+
+### 5a. Install local ASR models once
+
+The exposed local choices are Faster-Whisper tiny/base and Moonshine v2
+Tiny/Small. Install and verify them before selecting one in Layers:
+
+    & "../.venv/Scripts/python.exe" voice_codex/scripts/prepare_local_asr_models.py `
+      --whisper-cache "$env:LOCALAPPDATA/DU-ME4/asr-cache/huggingface" `
+      --moonshine-cache "$env:LOCALAPPDATA/DU-ME4/asr-cache/moonshine" `
+      --manifest "$env:LOCALAPPDATA/DU-ME4/asr-cache/manifest.json"
+
+The script uses pinned model revisions and the package download checks, then
+loads each model one at a time to verify it and releases it. Speech runtime is
+cache-only: a missing or invalid local model fails with an install instruction
+instead of downloading weights during a turn. `--verify-only` repeats the
+check without network access.
 
 ### 6. Start and verify
 

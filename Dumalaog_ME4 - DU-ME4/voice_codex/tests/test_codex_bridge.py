@@ -54,7 +54,7 @@ def test_session_can_start_a_read_only_isolated_thread(tmp_path: Path, monkeypat
     class FakeThread:
         def run(self, prompt: str):
             assert "You are DU-ME 4" in prompt
-            assert "dum-em-eh-for" in prompt
+            assert '"DU-EM-EH-four"' in prompt
             assert "Tagalog" in prompt
             assert "retrieval" in prompt
             return FakeResult()

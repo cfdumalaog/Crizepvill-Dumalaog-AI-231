@@ -1,5 +1,6 @@
 import json
 import threading
+from types import SimpleNamespace
 from pathlib import Path
 from urllib import request
 
@@ -57,7 +58,7 @@ def test_web_api_exposes_health_ui_and_mcp_manifest(tmp_path: Path) -> None:
         assert vad["ok"] is True
         assert vad["sensitivity"] == 0.5
         assert vad["start_rms"] == 500.0
-        assert vad["stop_rms"] == 260.0
+        assert vad["stop_rms"] == 360.0
         vad_request = request.Request(
             base + "/api/vad",
             data=json.dumps({"sensitivity": 0.8}).encode("utf-8"),
@@ -68,7 +69,7 @@ def test_web_api_exposes_health_ui_and_mcp_manifest(tmp_path: Path) -> None:
             updated_vad = json.loads(response.read())
         assert updated_vad["sensitivity"] == 0.8
         assert updated_vad["start_rms"] == 260.0
-        assert updated_vad["stop_rms"] == 135.2
+        assert updated_vad["stop_rms"] == 199.2
         add_model = request.Request(
             base + "/api/layers/setup",
             data=json.dumps(
@@ -153,6 +154,30 @@ def test_web_api_exposes_health_ui_and_mcp_manifest(tmp_path: Path) -> None:
         server.shutdown()
         server.server_close()
         server.runtime.tasks.shutdown()
+
+
+def test_pi_segment_queues_visible_partial_when_final_asr_is_empty() -> None:
+    from voice_codex.web import WebRuntime
+
+    queued: list[dict[str, object]] = []
+    runtime = WebRuntime.__new__(WebRuntime)
+    runtime._pi_turn_error = None
+    runtime._tts_lock = threading.Lock()
+    runtime.pipeline = SimpleNamespace(process_segment=lambda _segment: None)
+    runtime._queue_pi_result = queued.append
+
+    runtime._process_pi_segment(object(), "Hello from Fifine")
+
+    assert queued == [
+        {
+            "ok": True,
+            "input_mode": "voice",
+            "transcript": "Hello from Fifine",
+            "response": "",
+            "audio_wav": None,
+            "partial_fallback": True,
+        }
+    ]
 
 
 def test_pcm16_signal_level_rejects_empty_capture() -> None:
