@@ -588,17 +588,12 @@ DUME_INDEX_HTML = r'''<!doctype html>
     async function refreshAudioDevices() {
       const currentMic = micSelect.value; const currentSpeaker = speakerSelect.value;
       const savedSpeaker = (() => { try { return localStorage.getItem('du-me-4-speaker') || ''; } catch (_) { return ''; } })();
+      // Keep the browser side intentionally compact: the Pi inventory below is
+      // authoritative for the physical Fifine/USB devices. Enumerating every
+      // browser audio endpoint exposed virtual mixers, TTS sinks, and stale
+      // aliases as selectable hardware.
       micSelect.innerHTML = '<option value="browser">Laptop default microphone</option>';
       speakerSelect.innerHTML = '<option value="">Laptop default speaker</option>';
-      if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
-        try {
-          const devices = await navigator.mediaDevices.enumerateDevices(); let micNumber = 1; let speakerNumber = 1;
-          devices.forEach(device => {
-            if (device.kind === 'audioinput' && device.deviceId && selectableAudioLabel(device.label, 'input')) { const option = document.createElement('option'); option.value = 'browser:' + device.deviceId; option.textContent = device.label || ('Laptop microphone ' + micNumber++); micSelect.append(option); }
-            if (device.kind === 'audiooutput' && device.deviceId && selectableAudioLabel(device.label, 'output')) { const option = document.createElement('option'); option.value = device.deviceId; option.textContent = device.label || ('Laptop speaker ' + speakerNumber++); speakerSelect.append(option); }
-          });
-        } catch (error) { console.warn('laptop audio device enumeration failed', error); }
-      }
       try {
         const response = await fetch('/api/pi-audio/devices'); const data = await response.json();
         if (data.ok) {
