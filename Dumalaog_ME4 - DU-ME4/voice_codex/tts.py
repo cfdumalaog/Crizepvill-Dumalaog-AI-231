@@ -41,8 +41,18 @@ def play_wav_on_device(wav_bytes: bytes, device: int | str | None = None) -> flo
     with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
         frames = wav.readframes(wav.getnframes())
         duration_s = wav.getnframes() / max(1, wav.getframerate())
-        sd.play(frames, wav.getframerate(), device=device, channels=wav.getnchannels(), dtype="int16")
-        sd.wait()
+        # `sd.play()` expects a NumPy array, not the raw bytes returned by
+        # `wave.readframes()`.  The Pi web route receives WAV PCM bytes, so
+        # use the raw stream API and write those bytes directly.  This keeps
+        # playback dependency-light and matches the USB/ALSA path that the
+        # Pi's browser audio already uses successfully.
+        with sd.RawOutputStream(
+            samplerate=wav.getframerate(),
+            device=device,
+            channels=wav.getnchannels(),
+            dtype="int16",
+        ) as stream:
+            stream.write(frames)
     return duration_s
 
 
