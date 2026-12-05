@@ -136,6 +136,22 @@ only when the network and firewall are controlled:
 
     ./voice_codex/start.ps1 -Web -BindHost 0.0.0.0 -Port 8130
 
+### Verified Pi access URLs
+
+The active Pi service is managed by the user-level `du-me4.service`, is
+enabled for login/startup, and listens on port `8130`. Use the following
+addresses for the current deployment:
+
+- Same LAN: `http://192.168.254.107:8130/`
+- Same LAN via the Pi hostname: `http://cfdfnjrpi5.local:8130/`
+- Tailscale, including access from another network: `http://100.113.76.2:8130/`
+
+The numeric LAN address is the Pi's current DHCP lease and can change if the
+router renews it. The service and port are persistent; to make the numeric LAN
+URL itself permanent, create a DHCP reservation for the Pi's Wi-Fi MAC in the
+router. The Tailscale address is the preferred stable URL when leaving the
+local network.
+
 ## Existing workspace layout (optional)
 
 If running from the original course workspace:
